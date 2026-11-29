@@ -1,7 +1,7 @@
 import type {Document} from "./model";
 import {fingerprint,jsonBytes} from "./performance";
 import {isRecord} from "./shared";
-const KEYS=["settings","edits","fieldLocks","userEditAdmissions","contactMerges","mergeArchive","contactInfo","portraits","rejected","callAdmissions","calendarAdmissions","notices"] as const;
+const KEYS=["settings","edits","fieldLocks","contactSendToAI","userEditAdmissions","contactMerges","mergeArchive","contactInfo","portraits","rejected","callAdmissions","calendarAdmissions","notices"] as const;
 export interface UndoRecord {userId:string;revision:number;history:string;label:string;values:Partial<Record<typeof KEYS[number],unknown>>;missing:string[]}
 const LIMIT=256*1024;
 /** Only changed manual metadata. No accepted journal, story state, history, or nested undo backup. */
@@ -17,8 +17,8 @@ export function readUndo(v:unknown):UndoRecord|undefined{
  return v as unknown as UndoRecord;
 }
 export function restoreUndo(doc:Document,record:UndoRecord):void{for(const [key,value]of Object.entries(record.values))(doc as unknown as Record<string,unknown>)[key]=structuredClone(value);for(const key of record.missing)delete (doc as unknown as Record<string,unknown>)[key];delete doc.manualUndo;}
-export function changeLabel(change:{edit?:unknown;settings?:unknown;mergeContacts?:unknown;portrait?:unknown;contactInfo?:unknown;fieldControl?:unknown}):string{
+export function changeLabel(change:{edit?:unknown;settings?:unknown;mergeContacts?:unknown;portrait?:unknown;contactInfo?:unknown;contactSendToAI?:unknown;fieldControl?:unknown}):string{
  if(change.mergeContacts)return "Contacts merged";
  if(change.edit&&isRecord(change.edit)){const names:Record<string,string>={scene:"Scene",weather:"Weather",contact:"Contact",location:"Location",note:"Note",call:"Call",email:"Email",bank:"Account",transaction:"Transaction",calendar:"Event"};return `${names[String(change.edit.target)]??"Tracker"} ${change.edit.remove?"deleted":"updated"}`;}
- if(change.portrait||change.contactInfo)return "Contact updated";if(change.fieldControl)return "Field protection updated";if(change.settings)return "Settings saved";return "Tracker updated";
+ if(change.portrait||change.contactInfo||change.contactSendToAI)return "Contact updated";if(change.fieldControl)return "Field protection updated";if(change.settings)return "Settings saved";return "Tracker updated";
 }

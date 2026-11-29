@@ -1235,3 +1235,15 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `.lpt-contact-dynamic-fields` / `.lpt-contact-field-head` / `.lpt-contact-field-remove` | Dynamic populated contact field rows with per-field Remove buttons. |
 | `.lpt-add-field-wrap` / `.lpt-add-field-menu` / `.lpt-add-field-option` / `.lpt-add-field-divider` | Dropdown menu opened by the `+` button on the contact edit form. |
 | `.lpt-note-contact-extras` / `.lpt-note-extra-row` / `.lpt-note-extra-value` | Display-only linked contact extra fields shown inside `People to remember` notes. |
+
+# Contact per-item Send to AI controls
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `--lpt-send-ai-target` | `44px` | Minimum tap target height for the `Send to AI` checkbox label in the contact edit form. |
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-send-ai-toggle` / `.lpt-send-ai-check` / `.lpt-send-ai-label` | Native `Send to AI` checkbox row control on accepted extra fields and custom details. |
+| `.lpt-send-ai-note` | Small live token estimate note (`Send to AI adds about N tokens`) shown for NPCs when any item is flagged. |
+| `.lpt-sr-only` | Visually hidden accessible description (`Include this in what the AI sees.`). |

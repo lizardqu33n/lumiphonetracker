@@ -1,5 +1,5 @@
-import {normalize,CONTACT_KEYS,type Contact,type Document} from "./model";
-import {isRecord} from "./shared";
+import {normalize,CONTACT_KEYS,EXTRA_CONTACT_KEYS,type Contact,type Document} from "./model";
+import {cleanStoredValue,isRecord} from "./shared";
 export interface ContactInfo {fakeFields?:string[];aliases?:string[];alternatePhones?:string[];alternateEmails?:string[];name:string;kind:"Main"|"NPC";locked:boolean;phone:string;email:string;relationship:string;details:{label:string;value:string}[];confirmed?:string[]}
 export const emptyContactInfo=(name:string):ContactInfo=>({name,kind:"NPC",locked:false,phone:"",email:"",relationship:"",details:[]});
 const text=(v:unknown,max:number)=>typeof v==="string"&&v.length<=max&&!/[<>\u0000\r\n]/.test(v);
@@ -23,9 +23,36 @@ export function contactMatch(doc:ContactSource,value:string,mode:"phone"|"email"
  const exact=book.find(c=>normalize(c.name)===normalize(name))?.name??doc.state?.contacts.find(c=>normalize(c.name)===normalize(name))?.name;if(exact)return exact;
  for(const c of book)if((c.aliases??[]).some(n=>normalize(n)===normalize(name))){if(found!==undefined)return;found=c.name;}return found;
 }
-export function contactInfoParts(doc:Pick<Document,"settings"|"contactInfo">,c:Contact):string[]{
- const i=contactInfoFor(doc,c);if(c.player||i.kind==="Main")return [];
- return [...(doc.settings.apps.Messages&&i.phone?[`phone=${i.phone}${i.fakeFields?.includes("phone")?" [made up]":""}`]:[]),...(doc.settings.apps.Email&&i.email?[`email=${i.email}${i.fakeFields?.includes("email")?" [made up]":""}`]:[]),...(i.relationship?[`relationship=${i.relationship}`]:[]),...i.details.slice(0,3).map(d=>`${d.label}=${d.value.slice(0,80)}`)];
+export const CONTACT_CONTINUITY_ITEM_CAP = 8;
+export const sendToAIKey=(name:string,kind:"extra"|"detail",fieldOrLabel:string):string=>JSON.stringify([normalize(name),kind,normalize(fieldOrLabel)]);
+export function readSendToAIKey(key:string):[string,"extra"|"detail",string]{
+ const parsed:unknown=JSON.parse(key);
+ if(!Array.isArray(parsed)||parsed.length!==3||typeof parsed[0]!=="string"||!parsed[0]||(parsed[1]!=="extra"&&parsed[1]!=="detail")||typeof parsed[2]!=="string"||!parsed[2])throw Error("Invalid send-to-AI flag");
+ if(parsed[1]==="extra"&&!(EXTRA_CONTACT_KEYS as readonly string[]).includes(parsed[2]))throw Error("Invalid send-to-AI flag");
+ return [normalize(parsed[0]),parsed[1],normalize(parsed[2])];
+}
+export function itemSentToAI(doc:Pick<Document,"contactInfo"|"contactSendToAI">,c:Contact,kind:"extra"|"detail",fieldOrLabel:string,detailIndex=0):boolean{
+ const explicit=doc.contactSendToAI?.[sendToAIKey(c.name,kind,fieldOrLabel)];
+ if(typeof explicit==="boolean")return explicit;
+ const i=contactInfoFor(doc,c);
+ if(c.player||i.kind==="Main")return false;
+ return kind==="extra"?true:detailIndex<3;
+}
+export function contactInfoParts(doc:Pick<Document,"settings"|"contactInfo"|"contactSendToAI">,c:Contact,inScene=false):string[]{
+ const i=contactInfoFor(doc,c);const isMainOrPlayer=c.player||i.kind==="Main";
+ const base=isMainOrPlayer?[]:[...(doc.settings.apps.Messages&&i.phone?[`phone=${i.phone}${i.fakeFields?.includes("phone")?" [made up]":""}`]:[]),...(doc.settings.apps.Email&&i.email?[`email=${i.email}${i.fakeFields?.includes("email")?" [made up]":""}`]:[]),...(i.relationship?[`relationship=${i.relationship}`]:[])];
+ if(isMainOrPlayer&&!inScene)return base;
+ const flagged:string[]=[];
+ for(const k of EXTRA_CONTACT_KEYS){
+  const cell=c.fields[k];if(!cell||!itemSentToAI(doc,c,"extra",k))continue;
+  const val=cleanStoredValue(cell.value,"macro").slice(0,80);if(!val)continue;
+  flagged.push(`${k}=${val}${cell.by==="user"?" [edited by you]":cell.inferred?" [inferred]":""}`);
+ }
+ for(const [idx,d] of i.details.entries()){
+  if(!d.label.trim()||!d.value.trim()||!itemSentToAI(doc,c,"detail",d.label,idx))continue;
+  flagged.push(`${d.label}=${d.value.slice(0,80)}`);
+ }
+ return [...base,...flagged.slice(0,CONTACT_CONTINUITY_ITEM_CAP)];
 }
 export function contactDuplicates(info:Record<string,ContactInfo>):boolean {
  for(const mode of ["phone","email"] as const){const seen=new Set<string>();for(const c of Object.values(info)){const own=new Set([c[mode],...(mode==="phone"?c.alternatePhones??[]:c.alternateEmails??[])].map(v=>mode==="phone"?phoneKey(v):addressKey(v)).filter(Boolean));for(const key of own){if(seen.has(key))return true;seen.add(key);}}}return false;

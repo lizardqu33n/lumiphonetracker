@@ -821,9 +821,9 @@ function createPhoneInterceptor(io, budgetMs = 1500) {
 
 // src/ui-snapshot.ts
 function phoneSnapshot(doc, userId) {
-  const { schema, trackingEnabled, chatId, revision, settings, state, playerNames, currentPlayer, fieldLocks, contactInfo, portraits } = doc;
+  const { schema, trackingEnabled, chatId, revision, settings, state, playerNames, currentPlayer, fieldLocks, contactSendToAI, contactInfo, portraits } = doc;
   const contactRenames = doc.edits.filter((e) => e.target === "contact" && e.rename).map(({ target, name, rename }) => ({ target, name, rename }));
-  return { historyIndex: doc.checkpoint?.index, ...userId && doc.manualUndo?.userId === userId && doc.manualUndo.revision === doc.revision ? { undo: { revision: doc.revision, label: doc.manualUndo.label } } : {}, contactRenames, schema, trackingEnabled, chatId, revision, settings: { ...settings, source: "main" }, state, playerNames, currentPlayer, fieldLocks, contactInfo, portraits };
+  return { historyIndex: doc.checkpoint?.index, ...userId && doc.manualUndo?.userId === userId && doc.manualUndo.revision === doc.revision ? { undo: { revision: doc.revision, label: doc.manualUndo.label } } : {}, contactRenames, schema, trackingEnabled, chatId, revision, settings: { ...settings, source: "main" }, state, playerNames, currentPlayer, fieldLocks, contactSendToAI, contactInfo, portraits };
 }
 function snapshotReads(reads, doc) {
   const active = new Set([...doc.state.messages, ...doc.state.calls, ...doc.state.emails].map((m) => m.id));
@@ -1178,11 +1178,47 @@ function contactMatch(doc, value, mode = "phone") {
     }
   return found;
 }
-function contactInfoParts(doc, c) {
+var CONTACT_CONTINUITY_ITEM_CAP = 8;
+var sendToAIKey = (name, kind, fieldOrLabel) => JSON.stringify([normalize(name), kind, normalize(fieldOrLabel)]);
+function readSendToAIKey(key) {
+  const parsed = JSON.parse(key);
+  if (!Array.isArray(parsed) || parsed.length !== 3 || typeof parsed[0] !== "string" || !parsed[0] || parsed[1] !== "extra" && parsed[1] !== "detail" || typeof parsed[2] !== "string" || !parsed[2])
+    throw Error("Invalid send-to-AI flag");
+  if (parsed[1] === "extra" && !EXTRA_CONTACT_KEYS.includes(parsed[2]))
+    throw Error("Invalid send-to-AI flag");
+  return [normalize(parsed[0]), parsed[1], normalize(parsed[2])];
+}
+function itemSentToAI(doc, c, kind, fieldOrLabel, detailIndex = 0) {
+  const explicit = doc.contactSendToAI?.[sendToAIKey(c.name, kind, fieldOrLabel)];
+  if (typeof explicit === "boolean")
+    return explicit;
   const i = contactInfoFor(doc, c);
   if (c.player || i.kind === "Main")
-    return [];
-  return [...doc.settings.apps.Messages && i.phone ? [`phone=${i.phone}${i.fakeFields?.includes("phone") ? " [made up]" : ""}`] : [], ...doc.settings.apps.Email && i.email ? [`email=${i.email}${i.fakeFields?.includes("email") ? " [made up]" : ""}`] : [], ...i.relationship ? [`relationship=${i.relationship}`] : [], ...i.details.slice(0, 3).map((d) => `${d.label}=${d.value.slice(0, 80)}`)];
+    return false;
+  return kind === "extra" ? true : detailIndex < 3;
+}
+function contactInfoParts(doc, c, inScene = false) {
+  const i = contactInfoFor(doc, c);
+  const isMainOrPlayer = c.player || i.kind === "Main";
+  const base = isMainOrPlayer ? [] : [...doc.settings.apps.Messages && i.phone ? [`phone=${i.phone}${i.fakeFields?.includes("phone") ? " [made up]" : ""}`] : [], ...doc.settings.apps.Email && i.email ? [`email=${i.email}${i.fakeFields?.includes("email") ? " [made up]" : ""}`] : [], ...i.relationship ? [`relationship=${i.relationship}`] : []];
+  if (isMainOrPlayer && !inScene)
+    return base;
+  const flagged = [];
+  for (const k of EXTRA_CONTACT_KEYS) {
+    const cell = c.fields[k];
+    if (!cell || !itemSentToAI(doc, c, "extra", k))
+      continue;
+    const val = cleanStoredValue(cell.value, "macro").slice(0, 80);
+    if (!val)
+      continue;
+    flagged.push(`${k}=${val}${cell.by === "user" ? " [edited by you]" : cell.inferred ? " [inferred]" : ""}`);
+  }
+  for (const [idx, d] of i.details.entries()) {
+    if (!d.label.trim() || !d.value.trim() || !itemSentToAI(doc, c, "detail", d.label, idx))
+      continue;
+    flagged.push(`${d.label}=${d.value.slice(0, 80)}`);
+  }
+  return [...base, ...flagged.slice(0, CONTACT_CONTINUITY_ITEM_CAP)];
 }
 function contactDuplicates(info) {
   for (const mode of ["phone", "email"]) {
@@ -1435,6 +1471,17 @@ function mergeContacts(doc, from, into, after, index) {
         (doc.fieldLocks ??= {})[fieldKey({ target: "contact", name: b.name, field })] = true;
       delete doc.fieldLocks[id];
     }
+  }
+  for (const [id, on] of Object.entries(doc.contactSendToAI ?? {})) {
+    try {
+      const [n, kind, field] = readSendToAIKey(id);
+      if (n === normalize(a.name)) {
+        const dest = sendToAIKey(b.name, kind, field);
+        if ((doc.contactSendToAI ??= {})[dest] === undefined)
+          doc.contactSendToAI[dest] = on;
+        delete doc.contactSendToAI[id];
+      }
+    } catch {}
   }
   (doc.contactMerges ??= {})[normalize(a.name)] = { from: a.name, into: b.name, after, index };
   projectMerges(doc, index);
@@ -2736,7 +2783,7 @@ function sceneMacro(doc) {
     for (const contact of doc.state.contacts) {
       if (!present.has(normalize(contact.name)))
         continue;
-      const fields = [...contactFields(doc, contact, budget), ...contactInfoParts(doc, contact).map((p) => clip(p, Math.max(80, Math.floor(2200 / Math.max(1, present.size)))))];
+      const fields = [...contactFields(doc, contact, budget), ...contactInfoParts(doc, contact, true).map((p) => clip(p, Math.max(80, Math.floor(2200 / Math.max(1, present.size)))))];
       if (fields.length) {
         lines.push(`${clip(contact.name, 100)}${contact.player ? " (You)" : ""}: ${fields.join("; ")}`);
         included.add(normalize(contact.name));
@@ -2763,7 +2810,7 @@ function contactsMacro(doc) {
     if (!presentSet.has(normalize(contact.name)))
       continue;
     const fields = contactFields(doc, contact, inSceneBudget);
-    const meta = contactInfoParts(doc, contact).map((p) => clip(p, 160));
+    const meta = contactInfoParts(doc, contact, true).map((p) => clip(p, 160));
     const all = [...fields, ...meta];
     if (all.length)
       lines.push(`${clip(contact.name, 100)}${contact.player ? " (You)" : ""}: ${all.join("; ")}`);
@@ -3313,7 +3360,7 @@ async function loadPortraitSources(api, chatId, userId, player, onFailure) {
 }
 
 // src/manual-undo.ts
-var KEYS = ["settings", "edits", "fieldLocks", "userEditAdmissions", "contactMerges", "mergeArchive", "contactInfo", "portraits", "rejected", "callAdmissions", "calendarAdmissions", "notices"];
+var KEYS = ["settings", "edits", "fieldLocks", "contactSendToAI", "userEditAdmissions", "contactMerges", "mergeArchive", "contactInfo", "portraits", "rejected", "callAdmissions", "calendarAdmissions", "notices"];
 var LIMIT = 256 * 1024;
 function makeUndo(before, after, userId, history, label, hash = fingerprint) {
   const record = { userId, revision: after.revision, history, label, values: {}, missing: [] };
@@ -3351,7 +3398,7 @@ function changeLabel(change) {
     const names = { scene: "Scene", weather: "Weather", contact: "Contact", location: "Location", note: "Note", call: "Call", email: "Email", bank: "Account", transaction: "Transaction", calendar: "Event" };
     return `${names[String(change.edit.target)] ?? "Tracker"} ${change.edit.remove ? "deleted" : "updated"}`;
   }
-  if (change.portrait || change.contactInfo)
+  if (change.portrait || change.contactInfo || change.contactSendToAI)
     return "Contact updated";
   if (change.fieldControl)
     return "Field protection updated";
@@ -4624,6 +4671,17 @@ function readDocument(raw, chatId) {
       doc.fieldLocks[fieldKey(r)] = on;
     }
   }
+  if (value.contactSendToAI !== undefined) {
+    if (!isRecord(value.contactSendToAI))
+      throw Error("Invalid send-to-AI flags");
+    doc.contactSendToAI = {};
+    for (const [key, on] of Object.entries(value.contactSendToAI)) {
+      if (typeof on !== "boolean")
+        throw Error("Invalid send-to-AI flag");
+      const [n, kind, field] = readSendToAIKey(key);
+      doc.contactSendToAI[sendToAIKey(n, kind, field)] = on;
+    }
+  }
   if (value.contactMerges !== undefined) {
     if (!isRecord(value.contactMerges) || Object.keys(value.contactMerges).length > 100)
       throw Error("Invalid merged contacts");
@@ -5206,6 +5264,45 @@ class PhoneStore {
           doc.contactInfo[normalize(update.edit.rename)] = { ...doc.contactInfo[key], name: update.edit.rename };
           if (normalize(update.edit.rename) !== key)
             delete doc.contactInfo[key];
+        }
+      }
+      if (isRecord(update.edit) && update.edit.target === "contact" && typeof update.edit.name === "string" && doc.contactSendToAI) {
+        const key = normalize(update.edit.name);
+        for (const [k, on] of Object.entries(doc.contactSendToAI)) {
+          try {
+            const [n, kind, field] = readSendToAIKey(k);
+            if (n !== key)
+              continue;
+            if (update.edit.remove)
+              delete doc.contactSendToAI[k];
+            else if (typeof update.edit.rename === "string" && normalize(update.edit.rename) !== key) {
+              doc.contactSendToAI[sendToAIKey(update.edit.rename, kind, field)] = on;
+              delete doc.contactSendToAI[k];
+            }
+          } catch {}
+        }
+      }
+      if (update.contactSendToAI !== undefined) {
+        const input = update.contactSendToAI;
+        if (!isRecord(input) || typeof input.name !== "string" || !input.name.trim() || !isRecord(input.flags))
+          throw Error("Invalid send-to-AI flags");
+        const name = input.name;
+        const creating = isRecord(update.edit) && update.edit.target === "contact" && !update.edit.remove && [update.edit.name, update.edit.rename].includes(name);
+        if (!creating && !doc.state.contacts.some((c) => normalize(c.name) === normalize(name)))
+          throw Error("Reopen this contact.");
+        doc.contactSendToAI ??= {};
+        for (const [rawKey, val] of Object.entries(input.flags)) {
+          const colon = rawKey.indexOf(":");
+          const kind = rawKey.slice(0, colon), field = rawKey.slice(colon + 1);
+          if (kind !== "extra" && kind !== "detail" || !field.trim() || kind === "extra" && !EXTRA_CONTACT_KEYS.includes(field))
+            throw Error("Invalid send-to-AI flag");
+          const k = sendToAIKey(name, kind, field);
+          if (val === null)
+            delete doc.contactSendToAI[k];
+          else if (typeof val === "boolean")
+            doc.contactSendToAI[k] = val;
+          else
+            throw Error("Invalid send-to-AI flag");
         }
       }
       if (update.contactInfo !== undefined) {
@@ -5817,7 +5914,7 @@ spindle.onFrontendMessage((payload, userId) => {
     if (isRecord(payload.settings) && payload.settings.source === "helper")
       throw Error("Automatic connection tracking was removed.");
     stage = payload.type === "phone_update" ? "tracker.update" : "tracker.open";
-    let snapshot = await store.update(userId, chatId, typeof payload.revision === "number" ? payload.revision : -1, { undo: payload.undo, trackingEnabled: payload.trackingEnabled, settings: payload.settings, edit: payload.edit, dismissNotice: payload.dismissNotice, portrait: payload.portrait, contactInfo: payload.contactInfo, fieldControl: payload.fieldControl, mergeContacts: payload.mergeContacts });
+    let snapshot = await store.update(userId, chatId, typeof payload.revision === "number" ? payload.revision : -1, { undo: payload.undo, trackingEnabled: payload.trackingEnabled, settings: payload.settings, edit: payload.edit, dismissNotice: payload.dismissNotice, portrait: payload.portrait, contactInfo: payload.contactInfo, contactSendToAI: payload.contactSendToAI, fieldControl: payload.fieldControl, mergeContacts: payload.mergeContacts });
     committed = payload.type === "phone_update";
     if (payload.type === "phone_update") {
       if (payload.trackingEnabled === true)

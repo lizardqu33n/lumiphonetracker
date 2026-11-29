@@ -2,6 +2,7 @@
 
 ## 0.22.0 - Staged, steps 1-4
 
+- Added per-item `Send to AI` checkboxes on accepted contact extra fields and custom details in the contact edit form (hard cap of 8 items per contact; Main and Player flagged items emitted in-scene only; live NPC token estimate; stored in `contactSendToAI` like `fieldLocks` so toggling never creates a `userVersions` entry or blocks AI updates, and survives rebuild, swipe, delete, rename, merge, and Undo).
 - Fixed `~ inferred` marker leaks when leading/trailing whitespace around `~` is omitted; added shared read-time stripping across UI, continuity macros, and Preview without mutating stored data or manual edits, and rendered a small `inferred` badge beside inferred contact values.
 - Rendered list-like contact fields (`roles`, `physical`, `mood`, `worn`, `removed`, `appearance`) as wrapped `--lpt-badge-*` pills capped at 4 with a keyboard-accessible 44px `+N` inline expand toggle, and added labeled `Worn` / `Removed` attire groups on contact detail cards.
 - Tightened per-turn tag guidance for `roles`, `phys`, and `mood` to `;`-separated soft limits without lowering hard validation limits.

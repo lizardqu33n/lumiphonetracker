@@ -73,7 +73,7 @@ export interface Document {
   manualUndo?:import("./manual-undo").UndoRecord;
   checkpoint?:{version:1;id:string;index:number;signature:string;lastUser?:import("./engine").StoryRow};
   trackingEnabled?:boolean; // Missing on existing chats means enabled; fresh stores opt in explicitly.
-  fieldLocks?:Record<string,boolean>;userEditAdmissions?:string[];
+  fieldLocks?:Record<string,boolean>;contactSendToAI?:Record<string,boolean>;userEditAdmissions?:string[];
   contactMerges?:Record<string,{from:string;into:string;after:string|null;index:number}>;
   mergeArchive?:unknown[];
   contactInfo?:Record<string,ContactInfo>;

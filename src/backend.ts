@@ -214,7 +214,7 @@ spindle.onFrontendMessage((payload, userId) => {
     if(isRecord(payload.settings)&&payload.settings.source==="helper")throw Error("Automatic connection tracking was removed.");
     stage=payload.type === "phone_update"?"tracker.update":"tracker.open";
     let snapshot = await store.update(userId, chatId,
-      typeof payload.revision === "number" ? payload.revision : -1, { undo:payload.undo,trackingEnabled:payload.trackingEnabled, settings: payload.settings, edit: payload.edit, dismissNotice: payload.dismissNotice,portrait:payload.portrait,contactInfo:payload.contactInfo,fieldControl:payload.fieldControl,mergeContacts:payload.mergeContacts });
+      typeof payload.revision === "number" ? payload.revision : -1, { undo:payload.undo,trackingEnabled:payload.trackingEnabled, settings: payload.settings, edit: payload.edit, dismissNotice: payload.dismissNotice,portrait:payload.portrait,contactInfo:payload.contactInfo,contactSendToAI:payload.contactSendToAI,fieldControl:payload.fieldControl,mergeContacts:payload.mergeContacts });
     committed=payload.type==="phone_update";
     if(payload.type==="phone_update") {
       if(payload.trackingEnabled===true)snapshot=await store.sync(userId,chatId);

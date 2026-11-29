@@ -1,5 +1,5 @@
 import {EXTRA_CONTACT_KEYS,normalize,type Document,type Contact,type State} from "./model";
-import {emptyContactInfo,readContactInfo} from "./contact-info";
+import {emptyContactInfo,readContactInfo,readSendToAIKey,sendToAIKey} from "./contact-info";
 import {fieldKey} from "./field-protection";
 export function contactMatches(name:string,contacts:Pick<Contact,"name">[]):{label:"Already exists"|"Maybe the same person";targets:string[]}|undefined {
  const key=normalize(name),exact=contacts.filter(c=>normalize(c.name)===key);if(exact.length)return {label:"Already exists",targets:exact.map(c=>c.name)};
@@ -31,5 +31,6 @@ export function mergeContacts(doc:Document,from:string,into:string,after:string|
  (doc.contactInfo??={})[normalize(b.name)]=readContactInfo(merged,b.name);delete doc.contactInfo[normalize(a.name)];
  if(doc.portraits?.[normalize(a.name)]&&!doc.portraits[normalize(b.name)])doc.portraits[normalize(b.name)]=doc.portraits[normalize(a.name)];if(doc.portraits)delete doc.portraits[normalize(a.name)];
  for(const [id,on]of Object.entries(doc.fieldLocks??{})){const [kind,n,,field]=JSON.parse(id);if(kind==="contact"&&n===normalize(a.name)){if(on)(doc.fieldLocks??={})[fieldKey({target:"contact",name:b.name,field})]=true;delete doc.fieldLocks![id];}}
+ for(const [id,on]of Object.entries(doc.contactSendToAI??{})){try{const [n,kind,field]=readSendToAIKey(id);if(n===normalize(a.name)){const dest=sendToAIKey(b.name,kind,field);if((doc.contactSendToAI??={})[dest]===undefined)doc.contactSendToAI![dest]=on;delete doc.contactSendToAI![id];}}catch{}}
  (doc.contactMerges??={})[normalize(a.name)]={from:a.name,into:b.name,after,index};projectMerges(doc,index);
 }

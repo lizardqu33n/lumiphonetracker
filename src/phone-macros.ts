@@ -46,7 +46,7 @@ export function sceneMacro(doc: Document): string {
   for(const key of SCENE_KEYS)if(doc.settings.enabled[`scene.${key}`]&&doc.state.scene[key])lines.push(`${key}: ${cellText(doc.state.scene[key])}${fieldStatus(doc,{target:"scene",field:key})}`);
   if(contactsOn){const present=new Set(presentNames(doc).map(normalize)),budget=Math.max(24,Math.min(160,Math.floor(2200/Math.max(1,present.size*CONTACT_KEYS.filter(k=>doc.settings.enabled[`contacts.${k}`]).length))));
     for(const contact of doc.state.contacts){if(!present.has(normalize(contact.name)))continue;
-      const fields=[...contactFields(doc,contact,budget),...contactInfoParts(doc,contact).map(p=>clip(p,Math.max(80,Math.floor(2200/Math.max(1,present.size)))))];
+      const fields=[...contactFields(doc,contact,budget),...contactInfoParts(doc,contact,true).map(p=>clip(p,Math.max(80,Math.floor(2200/Math.max(1,present.size)))))];
       if(fields.length){lines.push(`${clip(contact.name,100)}${contact.player?" (You)":""}: ${fields.join("; ")}`);included.add(normalize(contact.name));}
     }
   }
@@ -65,7 +65,7 @@ export function contactsMacro(doc: Document): string {
   for (const contact of doc.state.contacts) {
     if (!presentSet.has(normalize(contact.name))) continue;
     const fields=contactFields(doc,contact,inSceneBudget);
-    const meta=contactInfoParts(doc,contact).map(p=>clip(p,160));
+    const meta=contactInfoParts(doc,contact,true).map(p=>clip(p,160));
     const all = [...fields, ...meta];
     if (all.length) lines.push(`${clip(contact.name, 100)}${contact.player ? " (You)" : ""}: ${all.join("; ")}`);
   }

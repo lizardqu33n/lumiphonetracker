@@ -1049,6 +1049,8 @@ function contactMatch(doc, value, mode = "phone") {
     }
   return found;
 }
+var CONTACT_CONTINUITY_ITEM_CAP = 8;
+var sendToAIKey = (name, kind, fieldOrLabel) => JSON.stringify([normalize(name), kind, normalize(fieldOrLabel)]);
 function contactDuplicates(info) {
   for (const mode of ["phone", "email"]) {
     const seen = new Set;
@@ -1962,7 +1964,7 @@ class PhoneView {
         this.receiveReads(reads);
       return;
     }
-    const key = JSON.stringify([doc?.chatId, doc?.trackingEnabled, doc?.settings, doc?.state, doc?.fieldLocks, doc?.contactInfo, doc?.portraits, doc?.currentPlayer, doc?.playerNames, doc?.undo]);
+    const key = JSON.stringify([doc?.chatId, doc?.trackingEnabled, doc?.settings, doc?.state, doc?.fieldLocks, doc?.contactSendToAI, doc?.contactInfo, doc?.portraits, doc?.currentPlayer, doc?.playerNames, doc?.undo]);
     const displayChanged = key !== this.displayKey;
     this.displayKey = key;
     const changedChat = doc?.chatId !== this.doc?.chatId;
@@ -2501,7 +2503,7 @@ class PhoneView {
       this.receive(doc);
       if (this.renderDirty && this.openState)
         this.render();
-      this.setStatus(change.undo ? "Last change undone." : change.mergeContacts ? "Contacts merged." : change.edit ? `${{ scene: "Scene", weather: "Weather", contact: "Contact", location: "Location", note: "Note", call: "Call", email: "Email", bank: "Account", transaction: "Transaction", calendar: "Event" }[change.edit.target ?? ""] ?? "Tracker"} ${change.edit.remove ? "deleted" : "updated"}.` : change.contactInfo || change.portrait ? "Contact updated." : change.fieldControl ? "Field protection updated." : change.settings ? "Settings saved." : "Tracker updated.");
+      this.setStatus(change.undo ? "Last change undone." : change.mergeContacts ? "Contacts merged." : change.edit ? `${{ scene: "Scene", weather: "Weather", contact: "Contact", location: "Location", note: "Note", call: "Call", email: "Email", bank: "Account", transaction: "Transaction", calendar: "Event" }[change.edit.target ?? ""] ?? "Tracker"} ${change.edit.remove ? "deleted" : "updated"}.` : change.contactInfo || change.contactSendToAI || change.portrait ? "Contact updated." : change.fieldControl ? "Field protection updated." : change.settings ? "Settings saved." : "Tracker updated.");
       return "saved";
     } catch (e) {
       this.setStatus("");
@@ -3115,7 +3117,26 @@ class PhoneView {
     let pendingPortrait;
     const info = contact ? contactInfoFor(this.doc, contact) : emptyContactInfo("");
     let kindTouched = false;
-    const details = info.details.map((d) => ({ ...d }));
+    let currentKind = info.kind;
+    const dummyContact = contact ?? { name: "", player: false, fields: {}, info };
+    const defaultSend = (kind, key, idx = 0) => {
+      if (contact && this.doc?.contactSendToAI) {
+        const explicit = this.doc.contactSendToAI[sendToAIKey(contact.name, kind, key)];
+        if (typeof explicit === "boolean")
+          return explicit;
+      }
+      if (contact?.player || currentKind === "Main")
+        return false;
+      return kind === "extra" ? true : idx < 3;
+    };
+    const extraFlags = new Map;
+    const initialExtraFlags = new Map;
+    for (const k of EXTRA_CONTACT_KEYS) {
+      const on = defaultSend("extra", k);
+      extraFlags.set(k, on);
+      initialExtraFlags.set(k, on);
+    }
+    const details = info.details.map((d, idx) => ({ ...d, sendToAI: defaultSend("detail", d.label, idx), initialSend: defaultSend("detail", d.label, idx) }));
     const initialDetails = JSON.stringify(info.details.map((d) => ({ label: d.label.trim(), value: d.value.trim() })));
     const hasWorn = Boolean(contact?.fields.attire && typeof contact.fields.attire.value === "object" && "worn" in contact.fields.attire.value && (contact.fields.attire.value.worn.length || contact.fields.attire.value.removed.length));
     const allOptional = [
@@ -3179,11 +3200,23 @@ class PhoneView {
         ...!contact || JSON.stringify(cleanedDetails) !== initialDetails ? { details: cleanedDetails } : {},
         ...kindTouched ? { kind: String(v.kind) } : {}
       };
+      const flagPatch = {};
+      for (const k of EXTRA_CONTACT_KEYS) {
+        const cur = extraFlags.get(k) ?? false;
+        if (activeKeys.has(k) && (cur !== initialExtraFlags.get(k) || !contact))
+          flagPatch[`extra:${k}`] = cur;
+      }
+      for (const d of details) {
+        const lbl = d.label.trim();
+        if (lbl && d.value.trim() && (d.sendToAI !== d.initialSend || !contact))
+          flagPatch[`detail:${lbl}`] = d.sendToAI;
+      }
       const hasEdit = !contact || name !== contact.name || Object.keys(value).length > 0;
       this.selectedContact = normalize(name);
       return {
         ...hasEdit ? { edit: { target: "contact", name: contact?.name ?? name, ...contact && name !== contact.name ? { rename: name } : {}, value } } : {},
         ...!contact || Object.keys(infoPatch).length ? { contactInfo: { name, ...infoPatch } } : {},
+        ...Object.keys(flagPatch).length ? { contactSendToAI: { name, flags: flagPatch } } : {},
         ...contact && pendingPortrait !== undefined ? { portrait: { name: contact.name, data: pendingPortrait } } : {}
       };
     });
@@ -3195,7 +3228,59 @@ class PhoneView {
       input.classList.add("lpt-contact-input", `lpt-contact-input-${input.name}`);
       input.closest("label")?.classList.add("lpt-contact-edit-field", `lpt-contact-edit-${input.name}`);
     }
-    editForm.querySelector('[name="kind"]')?.addEventListener("change", () => kindTouched = true);
+    const srDesc = el("span", "lpt-sr-only", "Include this in what the AI sees.");
+    srDesc.id = "lpt-send-ai-desc";
+    editForm.prepend(srDesc);
+    const tokenNote = el("p", "lpt-send-ai-note lpt-help");
+    tokenNote.hidden = true;
+    const updateTokenNote = () => {
+      if (contact?.player || currentKind === "Main") {
+        tokenNote.hidden = true;
+        return;
+      }
+      const items = [];
+      for (const k of EXTRA_CONTACT_KEYS) {
+        if (!activeKeys.has(k) || !extraFlags.get(k))
+          continue;
+        const v = (draftValues.get(k) ?? "").trim().slice(0, 80);
+        if (v)
+          items.push(`${k}=${v}`);
+      }
+      for (const d of details) {
+        if (!d.sendToAI)
+          continue;
+        const l = d.label.trim(), v = d.value.trim().slice(0, 80);
+        if (l && v)
+          items.push(`${l}=${v}`);
+      }
+      const capped = items.slice(0, CONTACT_CONTINUITY_ITEM_CAP);
+      if (!capped.length) {
+        tokenNote.hidden = true;
+        return;
+      }
+      const chars = capped.join("; ").length;
+      const est = Math.max(1, Math.ceil(chars / 4));
+      tokenNote.textContent = `Send to AI adds about ${est} tokens`;
+      tokenNote.hidden = false;
+    };
+    const makeSendToggle = (checked, onChange) => {
+      const lab = el("label", "lpt-send-ai-toggle");
+      const cb = el("input", "lpt-send-ai-check");
+      cb.type = "checkbox";
+      cb.checked = checked;
+      cb.setAttribute("aria-describedby", "lpt-send-ai-desc");
+      cb.addEventListener("change", () => {
+        onChange(cb.checked);
+        updateTokenNote();
+      });
+      lab.append(cb, el("span", "lpt-send-ai-label", "Send to AI"));
+      return lab;
+    };
+    editForm.querySelector('[name="kind"]')?.addEventListener("change", (e) => {
+      kindTouched = true;
+      currentKind = e.target.value === "Main" ? "Main" : "NPC";
+      updateTokenNote();
+    });
     const actionsRow = editForm.querySelector(".lpt-actions");
     const dynamicBox = el("div", "lpt-contact-dynamic-fields");
     const detailBox = el("div", "lpt-contact-detail-editor");
@@ -3224,11 +3309,21 @@ class PhoneView {
       value.setAttribute("aria-label", "Detail value");
       label.placeholder = "Label";
       value.placeholder = "Value";
-      label.addEventListener("input", () => d.label = label.value);
-      value.addEventListener("input", () => d.value = value.value);
-      row.append(label, value, button("Remove", "lpt-button lpt-contact-detail-remove", () => {
+      label.addEventListener("input", () => {
+        d.label = label.value;
+        updateTokenNote();
+      });
+      value.addEventListener("input", () => {
+        d.value = value.value;
+        updateTokenNote();
+      });
+      const sendToggle = makeSendToggle(d.sendToAI, (v) => {
+        d.sendToAI = v;
+      });
+      row.append(label, value, sendToggle, button("Remove", "lpt-button lpt-contact-detail-remove", () => {
         details.splice(details.indexOf(d), 1);
         row.remove();
+        updateTokenNote();
       }));
       detailBox.append(row);
       if (focus)
@@ -3244,6 +3339,11 @@ class PhoneView {
         const wrap = el("div", `lpt-contact-edit-field lpt-contact-edit-${f.key}`);
         const head = el("div", "lpt-contact-field-head");
         head.append(el("span", "lpt-contact-field-title", f.label));
+        const headControls = el("div", "lpt-contact-field-controls");
+        if (f.group === "extra")
+          headControls.append(makeSendToggle(extraFlags.get(f.key) ?? false, (v) => {
+            extraFlags.set(f.key, v);
+          }));
         const rm = button("Remove", "lpt-button lpt-contact-field-remove", () => {
           activeKeys.delete(f.key);
           if (f.key === "attire") {
@@ -3253,9 +3353,11 @@ class PhoneView {
             draftValues.set(f.key, "");
           renderDynamic();
           renderMenu();
+          updateTokenNote();
         });
         rm.setAttribute("aria-label", `Remove ${f.label}`);
-        head.append(rm);
+        headControls.append(rm);
+        head.append(headControls);
         wrap.append(head);
         if (f.key === "attire") {
           const wLab = el("label", "lpt-label", "Worn items (one per line)"), wIn = el("textarea", "lpt-textarea lpt-contact-input lpt-contact-input-worn");
@@ -3279,7 +3381,10 @@ class PhoneView {
             inp.maxLength = f.max;
           inp.setAttribute("aria-label", f.label);
           inp.value = draftValues.get(f.key) ?? "";
-          inp.addEventListener("input", () => draftValues.set(f.key, inp.value));
+          inp.addEventListener("input", () => {
+            draftValues.set(f.key, inp.value);
+            updateTokenNote();
+          });
           wrap.append(inp);
           if (focusKey === f.key)
             requestAnimationFrame(() => inp.focus());
@@ -3314,6 +3419,7 @@ class PhoneView {
           activeKeys.add(f.key);
           renderDynamic(f.key);
           renderMenu();
+          updateTokenNote();
         });
       if (builtins.length || extras.length)
         addMenu.append(el("div", "lpt-add-field-divider"));
@@ -3322,9 +3428,11 @@ class PhoneView {
           this.setError("Keep up to 12 details per contact.");
           return;
         }
-        const d = { label: "", value: "" };
+        const defOn = !contact?.player && currentKind !== "Main" && details.length < 3;
+        const d = { label: "", value: "", sendToAI: defOn, initialSend: defOn };
         details.push(d);
         detailRow(d, true);
+        updateTokenNote();
       }, "is-custom");
     };
     addBtn.addEventListener("click", () => {
@@ -3337,12 +3445,14 @@ class PhoneView {
     });
     renderDynamic();
     renderMenu();
+    updateTokenNote();
     if (actionsRow) {
       editForm.insertBefore(dynamicBox, actionsRow);
       editForm.insertBefore(detailBox, actionsRow);
+      editForm.insertBefore(tokenNote, actionsRow);
       editForm.insertBefore(addWrap, actionsRow);
     } else
-      editForm.append(dynamicBox, detailBox, addWrap);
+      editForm.append(dynamicBox, detailBox, tokenNote, addWrap);
     if (contact) {
       const delWrap = el("div", "lpt-contact-delete-wrap");
       this.deleteAction(delWrap, { target: "contact", name: contact.name });
@@ -7967,6 +8077,15 @@ var styles_default = `/* =======================================================
 .lpt-note-contact-extras { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--lpt-pixel-border); }
 .lpt-note-extra-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; }
 .lpt-note-extra-value { color: var(--lpt-text); overflow-wrap: anywhere; }
+
+/* Per-item Send to AI checkbox on contact edit form */
+.lpt-root { --lpt-send-ai-target: 44px; }
+.lpt-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.lpt-contact-field-controls { display: inline-flex; align-items: center; gap: 6px; }
+.lpt-send-ai-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: var(--lpt-send-ai-target); padding: 0 4px; font-family: var(--lpt-body-font); font-size: 11.5px; color: var(--lpt-muted); cursor: pointer; white-space: nowrap; }
+.lpt-send-ai-check { width: 16px; height: 16px; accent-color: var(--lpt-accent); cursor: pointer; }
+.lpt-send-ai-check:focus-visible { outline: 2px solid var(--lpt-accent); outline-offset: 2px; }
+.lpt-send-ai-note { margin: 2px 0 4px; font-size: 11.5px; color: var(--lpt-muted); font-variant-numeric: tabular-nums; }
 `;
 
 // src/message-reads.ts

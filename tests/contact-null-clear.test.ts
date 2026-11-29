@@ -100,4 +100,45 @@ describe("Step 4a: Null-clear journaling for built-in contact fields", () => {
     expect(gUndone.fields.mood?.value).toBe("guarded");
     expect(gUndone.fields.attire?.value).toEqual({ worn: ["wool coat"], removed: ["gloves"] });
   });
+
+  test("removed field then AI writes respects allowAIUserEdits off and on", async () => {
+    const f = fixture();
+    f.histories.set("c1", [
+      row(0, "present: Graham\nc: Graham | mood=guarded", 0, "Graham looked guarded."),
+    ]);
+
+    let doc = await f.store.update("u1", "c1", 0, { trackingEnabled: true });
+    doc = await f.store.sync("u1", "c1");
+    // User explicitly removes mood
+    doc = await f.store.update("u1", "c1", doc.revision, {
+      edit: { target: "contact", name: "Graham", value: { mood: null } },
+    });
+    expect(doc.state.contacts.find(c => c.name === "Graham")!.fields.mood).toBeUndefined();
+
+    // 1. With allowAIUserEdits OFF: later AI write (even with a quote) cannot resurrect cleared field
+    f.histories.set("c1", [
+      row(0, "present: Graham\nc: Graham | mood=guarded", 0, "Graham looked guarded."),
+      row(1, 'c: Graham | mood=calm ~ "Graham finally looked calm."', 0, "Graham finally looked calm."),
+    ]);
+    doc = await f.store.sync("u1", "c1");
+    expect(doc.settings.allowAIUserEdits).toBe(false);
+    expect(doc.state.contacts.find(c => c.name === "Graham")!.fields.mood).toBeUndefined();
+
+    // 2. With allowAIUserEdits ON: unquoted AI write still blocked; literal-quoted AI write succeeds
+    doc = await f.store.update("u1", "c1", doc.revision, { settings: { allowAIUserEdits: true } });
+    // Now m1 has a literal quote ("Graham finally looked calm.") so mood=calm is admitted
+    expect(doc.state.contacts.find(c => c.name === "Graham")!.fields.mood?.value).toBe("calm");
+
+    // Clear again and verify unquoted AI write is still rejected even with allowAIUserEdits ON
+    doc = await f.store.update("u1", "c1", doc.revision, {
+      edit: { target: "contact", name: "Graham", value: { mood: null } },
+    });
+    expect(doc.state.contacts.find(c => c.name === "Graham")!.fields.mood).toBeUndefined();
+    f.histories.set("c1", [
+      ...f.histories.get("c1")!,
+      row(2, "c: Graham | mood=furious", 0, "Graham was furious."),
+    ]);
+    doc = await f.store.sync("u1", "c1");
+    expect(doc.state.contacts.find(c => c.name === "Graham")!.fields.mood).toBeUndefined();
+  });
 });

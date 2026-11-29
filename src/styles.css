@@ -3810,3 +3810,12 @@
 .lpt-note-contact-extras { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--lpt-pixel-border); }
 .lpt-note-extra-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; }
 .lpt-note-extra-value { color: var(--lpt-text); overflow-wrap: anywhere; }
+
+/* Per-item Send to AI checkbox on contact edit form */
+.lpt-root { --lpt-send-ai-target: 44px; }
+.lpt-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.lpt-contact-field-controls { display: inline-flex; align-items: center; gap: 6px; }
+.lpt-send-ai-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: var(--lpt-send-ai-target); padding: 0 4px; font-family: var(--lpt-body-font); font-size: 11.5px; color: var(--lpt-muted); cursor: pointer; white-space: nowrap; }
+.lpt-send-ai-check { width: 16px; height: 16px; accent-color: var(--lpt-accent); cursor: pointer; }
+.lpt-send-ai-check:focus-visible { outline: 2px solid var(--lpt-accent); outline-offset: 2px; }
+.lpt-send-ai-note { margin: 2px 0 4px; font-size: 11.5px; color: var(--lpt-muted); font-variant-numeric: tabular-nums; }
