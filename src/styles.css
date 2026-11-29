@@ -3151,3 +3151,253 @@
     --lpt-theme-subtle: rgb(from var(--lumiverse-fill-subtle, #2e1743) r g b / 1);
   }
 }
+
+/* ==========================================================================
+   Pass 2: Cozy Retro Pixel-OS Phone UI (chat.exe / Notepad x Lumiverse Theme)
+   Matches Pass 1 sidebar: Pixelify Sans titles/buttons, clean readable body,
+   softly-squared 7px cards & 5px controls, crisp 1.5px borders, hard 2px
+   offset shadows, and 100% Lumiverse character-aware color adaptation.
+   ========================================================================== */
+.lpt-root {
+  --lpt-pixel-font: "LPT Pixelify Sans", "Verdana", sans-serif;
+  --lpt-body-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lpt-font: var(--lpt-body-font);
+  --lpt-heading-font: var(--lpt-pixel-font);
+  --lpt-ui-font: var(--lpt-pixel-font);
+  --lpt-card-radius: 7px;
+  --lpt-contact-radius: 7px;
+  --lpt-action-radius: 5px;
+  --lpt-pixel-border: color-mix(in srgb, var(--lpt-accent) 44%, var(--lpt-border) 56%);
+  --lpt-pixel-border-strong: color-mix(in srgb, var(--lpt-accent) 74%, var(--lpt-border) 26%);
+  --lpt-pixel-shadow: color-mix(in srgb, var(--lpt-phone-bg) 68%, #000000 32%);
+  font-family: var(--lpt-body-font);
+}
+
+/* Flip-phone outer frame & top header */
+.lpt-frame {
+  border: 2px solid var(--lpt-pixel-border-strong);
+  border-radius: 24px 24px 16px 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 3px 3px 0 var(--lpt-pixel-shadow);
+}
+.lpt-story-strip {
+  font-family: var(--lpt-pixel-font);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.lpt-header {
+  border-bottom: 1.5px solid var(--lpt-pixel-border);
+  padding: 6px 10px;
+}
+.lpt-heading {
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: 0.02em;
+}
+
+/* Home screen: crisp softly-squared retro pixel tiles */
+.lpt-home .lpt-app-icon {
+  border-radius: 9px;
+  border: 1.5px solid var(--lpt-outline);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.lpt-home .lpt-app-button:hover .lpt-app-icon {
+  transform: translateY(-1px);
+}
+.lpt-home .lpt-app-button:active .lpt-app-icon {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--lpt-pixel-shadow);
+}
+.lpt-home .lpt-app-image {
+  image-rendering: pixelated;
+}
+.lpt-home .lpt-app-label {
+  font-family: var(--lpt-pixel-font);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.lpt-app-key {
+  font-family: var(--lpt-pixel-font);
+  border-radius: 4px;
+}
+
+/* Shared cards, field units, sections, Notes, Locations, Contacts */
+.lpt-card,
+.lpt-field-unit,
+.lpt-place,
+.lpt-note,
+.lpt-note-section > .lpt-section-header,
+.lpt-thread-row,
+.lpt-call-card,
+.lpt-email-card,
+.lpt-bank-card,
+.lpt-calendar-card,
+.lpt-description {
+  border: 1.5px solid var(--lpt-pixel-border);
+  border-radius: 7px;
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+}
+.lpt-note-section {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.lpt-note-section[open] > .lpt-section-header {
+  border-color: var(--lpt-pixel-border-strong);
+  background: color-mix(in srgb, var(--lpt-accent) 14%, var(--lpt-card-bg) 86%);
+}
+.lpt-section-title,
+.lpt-card-title,
+.lpt-note-line,
+.lpt-contact-name,
+.lpt-contact-list-title,
+.lpt-thread-name {
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.lpt-contact-list-title {font-size: 18px;}
+.lpt-contact-letter {
+  font-family: var(--lpt-pixel-font);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lpt-accent);
+}
+.lpt-counter {
+  font-family: var(--lpt-pixel-font);
+  border-radius: 4px;
+  border: 1px solid var(--lpt-pixel-border);
+}
+
+/* Resolved / Absent dashed retro boxes (keep clean alignment) */
+.lpt-absent,
+.lpt-resolved {
+  border: 1.5px dashed var(--lpt-pixel-border);
+  border-radius: 7px;
+  background: var(--lpt-card-bg);
+  box-shadow: none;
+}
+.lpt-absent > .lpt-summary,
+.lpt-resolved > .lpt-summary {
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+}
+
+/* Tactile retro buttons, markers, chips & inputs */
+.lpt-root :is(.lpt-button, .lpt-save, .lpt-cancel, .lpt-delete, .lpt-add, .lpt-open-texts, .lpt-update-now, .lpt-add-draft):not(:has(> img:only-child)) {
+  border-radius: 5px;
+  border: 1.5px solid var(--lpt-outline);
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 110ms ease;
+}
+.lpt-root :is(.lpt-button, .lpt-save, .lpt-cancel, .lpt-delete, .lpt-add, .lpt-open-texts, .lpt-update-now, .lpt-add-draft):not(:has(> img:only-child)):active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--lpt-pixel-shadow);
+}
+.lpt-marker,
+.lpt-contact-chip,
+.lpt-cross-link,
+.lpt-present-link {
+  border-radius: 4px;
+  border: 1.5px solid var(--lpt-pixel-border);
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+}
+.lpt-input,
+.lpt-textarea,
+.lpt-select,
+.lpt-reply-input {
+  border-radius: 5px;
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+  font-family: var(--lpt-body-font);
+}
+
+/* Weather screen: bold retro pixel clock & crisp cards */
+.lpt-weather-condition {
+  border-radius: 7px;
+  border: 1.5px solid var(--lpt-pixel-border);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+  font-family: var(--lpt-pixel-font);
+}
+.lpt-weather .lpt-weather-chip {
+  font-family: var(--lpt-pixel-font);
+  font-size: 20px;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 6px;
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+}
+.lpt-weather-controls-title {
+  font-family: var(--lpt-pixel-font);
+  font-size: 13.5px;
+}
+
+/* Messages: chat.exe cozy retro speech bubbles */
+.lpt-text-bubble {
+  border-radius: 8px;
+  border: 1.5px solid var(--lpt-outline);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+  font-family: var(--lpt-body-font);
+}
+.lpt-text-sender,
+.lpt-text-time {
+  font-family: var(--lpt-pixel-font);
+}
+
+/* Bottom soft-key bar: tactile squarish retro flip-phone keys */
+.lpt-softkeys {
+  border-top: 1.5px solid var(--lpt-pixel-border);
+  padding: 7px 10px 9px;
+}
+.lpt-root .lpt-softkey-btn,
+.lpt-root .lpt-softkeys .lpt-softkey-back,
+.lpt-root .lpt-softkey-home,
+.lpt-root .lpt-softkey-track {
+  border-radius: 6px;
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+  background: var(--lpt-card-bg);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 110ms ease;
+}
+.lpt-root .lpt-softkey-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--lpt-pixel-shadow);
+}
+.lpt-root .lpt-softkey-home {
+  min-width: 40px;
+  min-height: 34px;
+  padding: 2px 8px;
+}
+.lpt-root .lpt-softkeys .lpt-softkey-back {
+  min-width: 44px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+}
+.lpt-dpad {
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+}
+
+/* Closed widget: crisp retro pixel pill underneath flip-phone icon */
+.lpt-outer-screen {
+  border-radius: 5px;
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+  box-shadow: 2px 2px 0 var(--lpt-pixel-shadow);
+  font-family: var(--lpt-pixel-font);
+  font-weight: 700;
+}
+.lpt-outer-time {
+  font-family: var(--lpt-pixel-font);
+  font-size: 13px;
+  font-weight: 700;
+}

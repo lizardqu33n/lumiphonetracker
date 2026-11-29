@@ -747,7 +747,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 
 /* Better App Store grid density: uses horizontal space evenly */
 .lpt-store-grid {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)) !important;
   gap: 8px 4px;
   padding: 2px 0 4px;
 }
@@ -852,4 +852,11 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   font-weight: 700;
   box-shadow: 1px 1px 0 var(--lpt-side-shadow);
   cursor: pointer;
+}
+
+.lpt-store-name {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: 11.5px;
 }
