@@ -43,7 +43,7 @@ const preferences = new PreferenceStore({
   read: async userId => atOperation("appearance.read",()=>spindle.userStorage.getJson("appearance.json", { fallback: defaultPreferences(), userId })),
   write: async (userId, value) => atOperation("appearance.write",()=>spindle.userStorage.setJson("appearance.json", value, { userId })),
 });
-const personal=new PersonalStore({read: userId=>atOperation("personal.read",()=>spindle.userStorage.getJson("personal-settings.json",{fallback:emptyPersonal(),userId})),write:(userId,value)=>atOperation("personal.write",()=>spindle.userStorage.setJson("personal-settings.json",value,{userId})),warn});
+const personal=new PersonalStore({read: userId=>atOperation("personal.read",()=>spindle.userStorage.getJson("personal-settings.json",{fallback:emptyPersonal(),userId})),write:(userId,value)=>atOperation("personal.write",()=>spindle.userStorage.setJson("personal-settings.json",value,{userId})),warn,uuid:()=>crypto.randomUUID()});
 const mainWording=async(userId:string)=>selectedWording(await personal.read(userId),"main");
 const messageReads = new MessageReads({
   read: (userId, chatId) => atOperation("receipts.read",()=>spindle.userStorage.getJson(`message-reads/${chatPath(chatId)}`, { fallback: emptyReads(), userId })),

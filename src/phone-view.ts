@@ -237,7 +237,7 @@ export class PhoneView {
     this.setOpen(true); requestAnimationFrame(() => this.measure());
   }
   private focusMenu():void{
-    const target=this.app==="Home"?this.content.querySelector<HTMLElement>(".lpt-app-button"):this.back.hidden?this.content.querySelector<HTMLElement>(".lpt-contact-back,.lpt-thread-back"):this.back;
+    const target=this.app==="Home"?this.content.querySelector<HTMLElement>(".lpt-app-button"):this.back.hidden?this.content.querySelector<HTMLElement>(".lpt-thread-back")??this.softkeys.querySelector<HTMLElement>(".lpt-softkey-back"):this.back;
     (target??this.frame.querySelector<HTMLElement>(".lpt-close"))?.focus({preventScroll:true});
   }
   private menuKey(event:KeyboardEvent):void{
@@ -288,7 +288,7 @@ export class PhoneView {
     renderEmojiText(this.storyStrip,clock.join(" \u00b7 "));this.storyStrip.hidden=!clock.length;
     const header=this.frame.querySelector<HTMLElement>(".lpt-header")!;
     this.frame.insertBefore(this.storyStrip,header);
-    this.back.hidden = this.app === "Home" ||(this.app==="Contacts"&&this.selectedContact!==null)|| (this.app==="Messages"&&this.selectedText!==null);
+    this.back.hidden = true;
     this.frame.dataset.editing = String(this.editing);
     const setSoftkeys = (left?: HTMLElement | null, right?: HTMLElement | null) => {
       this.softkeys.replaceChildren();
@@ -331,7 +331,8 @@ export class PhoneView {
         else if(this.app==="Locations"&&this.locationOrigin){this.locationOrigin=null;this.navigate("Scene");}
         else this.navigate("Home");
       });
-      backSoft.append(actionImage("back")); backSoft.setAttribute("aria-label", "Back"); backSoft.title = "Back";
+      const backLabel = this.app === "Contacts" && this.selectedContact !== null ? `Back to ${this.contactOrigin}` : this.app === "Messages" && this.selectedText !== null ? "Back to Messages" : this.app === "Locations" && this.locationOrigin ? "Back to Scene" : "Back to Home";
+      backSoft.append(actionImage("back")); backSoft.setAttribute("aria-label", backLabel); backSoft.title = backLabel;
       const homeSoft = softBtn("", "lpt-softkey-btn lpt-softkey-home", () => this.navigate("Home"));
       homeSoft.setAttribute("aria-label", "Go to Home"); homeSoft.title = "Home";
       const house = el("img", "lpt-home-image"); house.src = HOME_IMAGE; house.alt = ""; house.draggable = false; house.setAttribute("aria-hidden", "true"); homeSoft.append(house);
@@ -606,7 +607,7 @@ export class PhoneView {
   }
   private contactPage(parent:HTMLElement,c:Contact):void {
     const info=contactInfoFor(this.doc!,c),page=el("section",`lpt-card lpt-contact-page is-open ${info.kind==="Main"?"is-main":"is-npc"}`);parent.append(page);
-    const nav=el("header","lpt-contact-nav"),back=button("Back","lpt-button lpt-contact-back",()=>{const backTo=this.contactOrigin;this.selectedContact=null;this.editing=false;if(backTo!=="Contacts")this.navigate(backTo);else this.render();});back.setAttribute("aria-label",`Back to ${this.contactOrigin}`);nav.append(back,button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
+    const nav=el("header","lpt-contact-nav");nav.append(button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
     const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");for(const role of [info.kind,...(Array.isArray(c.fields.roles?.value)&&this.enabled("contacts.roles")?c.fields.roles.value:[])])chips.append(el("span","lpt-contact-chip",role));hero.append(chips);if(c.player)hero.append(el("span","lpt-marker","You"));if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
     if(this.doc!.settings.apps.Notes&&this.doc!.state.notes.people.some(n=>!n.resolved&&normalize(n.name)===normalize(c.name))){const inNotes=el("button","lpt-cross-link","In Notes");inNotes.type="button";inNotes.title="View in Notes";inNotes.addEventListener("click",()=>this.navigate("Notes"));hero.append(inNotes);}
     page.append(hero);

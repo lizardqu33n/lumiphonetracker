@@ -32,6 +32,6 @@ The existing generation permission is now for the wizard's explicit model reques
 
 314 code tests and 48 focused browser checks passed. New tests compare append results with complete replay for scene/contact/note updates, texts, calls, bank figures, malformed blocks, old Helper data, ordinary user edits, restart, duplication, source replacement, persona changes and user isolation. Browser checks cover the absence of automatic-source controls, wizard connection selection, zero calls before Run, one request on Run, preview without saving, explicit confirmation, drafting/read receipts, protected Reset and existing layout checks.
 
-Synthetic workload: 1,000 initial messages required one bootstrap history read; 20 subsequent saved replies and 40 cached view/prompt reads required zero additional history reads. Run scripts/benchmark-workflow.ts to reproduce. This measures request counts, not the real server's heap or recovery behavior.
+Synthetic workload: 1,000 initial messages required one bootstrap history read; 20 subsequent saved replies and 40 cached view/prompt reads required zero additional history reads. Run dev/benchmark-workflow.ts to reproduce. This measures request counts, not the real server's heap or recovery behavior.
 
 No real Lumiverse install, live provider, real multi-user/mobile server or main-process heap was profiled. The reported memory-pressure stall is not proven resolved. This build is authorized for publication and real-server testing.

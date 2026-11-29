@@ -2060,7 +2060,7 @@ class PhoneView {
     requestAnimationFrame(() => this.measure());
   }
   focusMenu() {
-    const target = this.app === "Home" ? this.content.querySelector(".lpt-app-button") : this.back.hidden ? this.content.querySelector(".lpt-contact-back,.lpt-thread-back") : this.back;
+    const target = this.app === "Home" ? this.content.querySelector(".lpt-app-button") : this.back.hidden ? this.content.querySelector(".lpt-thread-back") ?? this.softkeys.querySelector(".lpt-softkey-back") : this.back;
     (target ?? this.frame.querySelector(".lpt-close"))?.focus({ preventScroll: true });
   }
   menuKey(event) {
@@ -2184,7 +2184,7 @@ class PhoneView {
     this.storyStrip.hidden = !clock.length;
     const header = this.frame.querySelector(".lpt-header");
     this.frame.insertBefore(this.storyStrip, header);
-    this.back.hidden = this.app === "Home" || this.app === "Contacts" && this.selectedContact !== null || this.app === "Messages" && this.selectedText !== null;
+    this.back.hidden = true;
     this.frame.dataset.editing = String(this.editing);
     const setSoftkeys = (left, right) => {
       this.softkeys.replaceChildren();
@@ -2315,9 +2315,10 @@ class PhoneView {
         } else
           this.navigate("Home");
       });
+      const backLabel = this.app === "Contacts" && this.selectedContact !== null ? `Back to ${this.contactOrigin}` : this.app === "Messages" && this.selectedText !== null ? "Back to Messages" : this.app === "Locations" && this.locationOrigin ? "Back to Scene" : "Back to Home";
       backSoft.append(actionImage("back"));
-      backSoft.setAttribute("aria-label", "Back");
-      backSoft.title = "Back";
+      backSoft.setAttribute("aria-label", backLabel);
+      backSoft.title = backLabel;
       const homeSoft = softBtn("", "lpt-softkey-btn lpt-softkey-home", () => this.navigate("Home"));
       homeSoft.setAttribute("aria-label", "Go to Home");
       homeSoft.title = "Home";
@@ -2841,17 +2842,8 @@ class PhoneView {
   contactPage(parent, c) {
     const info = contactInfoFor(this.doc, c), page = el("section", `lpt-card lpt-contact-page is-open ${info.kind === "Main" ? "is-main" : "is-npc"}`);
     parent.append(page);
-    const nav = el("header", "lpt-contact-nav"), back = button("Back", "lpt-button lpt-contact-back", () => {
-      const backTo = this.contactOrigin;
-      this.selectedContact = null;
-      this.editing = false;
-      if (backTo !== "Contacts")
-        this.navigate(backTo);
-      else
-        this.render();
-    });
-    back.setAttribute("aria-label", `Back to ${this.contactOrigin}`);
-    nav.append(back, button("Edit", "lpt-button lpt-contact-edit", () => this.contactForm(page, c)));
+    const nav = el("header", "lpt-contact-nav");
+    nav.append(button("Edit", "lpt-button lpt-contact-edit", () => this.contactForm(page, c)));
     page.append(nav);
     const hero = el("div", "lpt-contact-hero");
     hero.append(this.portrait(c.name, c.player), el("h2", "lpt-contact-name lpt-card-title", c.name));
@@ -4322,6 +4314,7 @@ var styles_default = `/* =======================================================
 /* Where :has() works, the wallpaper fills the whole Home screen instead. */\r
 @supports selector(:has(div)) {\r
   .lpt-home {\r
+    background-color: transparent;\r
     background-image: none;\r
   }\r
 \r
@@ -5648,6 +5641,7 @@ var styles_default = `/* =======================================================
 \r
 .lpt-contacts,.lpt-contact-page {background:var(--lpt-contact-bg);color:var(--lpt-contact-text);font-family:var(--lpt-contact-font);font-size:var(--lpt-contact-font-size);}\r
 .lpt-contact-list-header,.lpt-contact-nav {display:flex;align-items:center;justify-content:space-between;gap:var(--lpt-contact-gap);margin-bottom:4px;}\r
+.lpt-contact-nav {justify-content:flex-end;}\r
 .lpt-contact-list-title,.lpt-contact-letter,.lpt-contact-name {margin:4px 0;font:inherit;font-weight:bold;}\r
 .lpt-contact-letter {font-size:var(--lpt-small-font-size);color:var(--lpt-contact-muted);padding-left:2px;}\r
 .lpt-contact-add {min-width:var(--lpt-contact-target);min-height:var(--lpt-contact-target);}\r
@@ -6331,6 +6325,27 @@ var styles_default = `/* =======================================================
   padding-top: 4px;\r
   gap: 2px;\r
 }\r
+.lpt-absent,\r
+.lpt-resolved {\r
+  margin-top: calc(var(--lpt-space) * 1.25);\r
+  border: 1px dashed rgba(210, 174, 246, 0.34);\r
+  border-radius: 12px;\r
+  background: var(--lpt-card-bg);\r
+  overflow: hidden;\r
+}\r
+.lpt-absent > .lpt-summary,\r
+.lpt-resolved > .lpt-summary {\r
+  display: flex;\r
+  align-items: center;\r
+  padding: 8px 10px 8px calc(var(--lpt-icon-size) + 14px);\r
+}\r
+.lpt-absent[open] > .lpt-summary,\r
+.lpt-resolved[open] > .lpt-summary {\r
+  border-bottom: 1px dashed rgba(210, 174, 246, 0.24);\r
+}\r
+.lpt-resolved > .lpt-note {\r
+  margin: 6px 8px;\r
+}\r
 \r
 /* ---- 5. Forms & dedicated Contact Edit view ---- */\r
 .lpt-scene-when > .lpt-form {\r
@@ -6884,10 +6899,10 @@ var styles_default = `/* =======================================================
 /* Closed-phone display: one button, no clock timer or separate overlay. */\r
 .lpt-root {\r
   --lpt-outer-width: 174px;\r
-  --lpt-outer-height: 80px;\r
+  --lpt-outer-height: auto;\r
   --lpt-outer-art-width: 34px;\r
   --lpt-outer-gap: 6px;\r
-  --lpt-outer-padding: 6px;\r
+  --lpt-outer-padding: 5px 9px;\r
   --lpt-outer-bg: var(--lpt-card-bg);\r
   --lpt-outer-color: var(--lpt-text);\r
   --lpt-outer-border: var(--lpt-accent);\r
@@ -6897,15 +6912,16 @@ var styles_default = `/* =======================================================
   --lpt-outer-icon-size: 16px;\r
 }\r
 .lpt-launcher.has-outer-display {\r
-  width:var(--lpt-outer-width);height:var(--lpt-outer-height);\r
+  width:max-content;max-width:var(--lpt-outer-width);height:var(--lpt-outer-height);\r
   min-width:44px;min-height:44px;\r
-  grid-template-columns:var(--lpt-outer-art-width) minmax(0,1fr);\r
+  grid-template-columns:var(--lpt-outer-art-width) minmax(0,max-content);\r
+  align-items:center;\r
   gap:var(--lpt-outer-gap);\r
   font-family:var(--lpt-font);text-align:left;\r
 }\r
-.lpt-launcher.has-outer-display > .lpt-launcher-image {width:100%;height:100%;object-fit:contain;}\r
+.lpt-launcher.has-outer-display > .lpt-launcher-image {width:var(--lpt-outer-art-width);height:var(--lpt-outer-art-width);object-fit:contain;}\r
 .lpt-outer-screen {\r
-  display:flex;flex-direction:column;justify-content:center;gap:3px;\r
+  display:flex;flex-direction:column;justify-content:center;gap:2px;\r
   width:100%;height:100%;min-width:0;box-sizing:border-box;\r
   padding:var(--lpt-outer-padding);border:1px solid var(--lpt-outer-border);\r
   border-radius:var(--lpt-outer-radius);background:var(--lpt-outer-bg);color:var(--lpt-outer-color);\r

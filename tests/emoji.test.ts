@@ -6,11 +6,11 @@ import {EMOJI_IMAGES,EMOJI_NAMES} from "../src/emoji-assets";
 import {emojiParts,insertEmoji} from "../src/emoji";
 import {parseExpanded,parseExpandedReply} from "../src/schema";
 import {replyTag,addReplyDraft} from "../src/messages";
-const report=JSON.parse(readFileSync(new URL("../docs/EMOJI-ASSETS.json",import.meta.url),"utf8"));
+const report=JSON.parse(readFileSync(new URL("../dev/EMOJI-ASSETS.json",import.meta.url),"utf8"));
 const names="smile laugh sad heart_eyes wink blush angry surprised sleepy heart thumbs_up sparkles crying pensive content pleading happy_blush sad_pleading unamused angel angry_devil devil happy_tear kiss_blush kiss_heart tongue sweat cool".split(" ");
 
 test("all 28 optimized full-cell PNGs preserve audited provenance, alpha and row-major names",()=>{
- const optimization=JSON.parse(readFileSync(new URL("../docs/ASSET-OPTIMIZATION.json",import.meta.url),"utf8"));
+ const optimization=JSON.parse(readFileSync(new URL("../dev/ASSET-OPTIMIZATION.json",import.meta.url),"utf8"));
  expect(EMOJI_NAMES).toEqual(names as any);let bytes=0;
  for(const [i,name]of EMOJI_NAMES.entries()){
   const uri=EMOJI_IMAGES[name];expect(uri.startsWith("data:image/png;base64,")).toBe(true);

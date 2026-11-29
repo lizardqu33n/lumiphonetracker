@@ -497,6 +497,7 @@
 /* Where :has() works, the wallpaper fills the whole Home screen instead. */
 @supports selector(:has(div)) {
   .lpt-home {
+    background-color: transparent;
     background-image: none;
   }
 
@@ -1823,6 +1824,7 @@
 
 .lpt-contacts,.lpt-contact-page {background:var(--lpt-contact-bg);color:var(--lpt-contact-text);font-family:var(--lpt-contact-font);font-size:var(--lpt-contact-font-size);}
 .lpt-contact-list-header,.lpt-contact-nav {display:flex;align-items:center;justify-content:space-between;gap:var(--lpt-contact-gap);margin-bottom:4px;}
+.lpt-contact-nav {justify-content:flex-end;}
 .lpt-contact-list-title,.lpt-contact-letter,.lpt-contact-name {margin:4px 0;font:inherit;font-weight:bold;}
 .lpt-contact-letter {font-size:var(--lpt-small-font-size);color:var(--lpt-contact-muted);padding-left:2px;}
 .lpt-contact-add {min-width:var(--lpt-contact-target);min-height:var(--lpt-contact-target);}
@@ -2506,6 +2508,27 @@
   padding-top: 4px;
   gap: 2px;
 }
+.lpt-absent,
+.lpt-resolved {
+  margin-top: calc(var(--lpt-space) * 1.25);
+  border: 1px dashed rgba(210, 174, 246, 0.34);
+  border-radius: 12px;
+  background: var(--lpt-card-bg);
+  overflow: hidden;
+}
+.lpt-absent > .lpt-summary,
+.lpt-resolved > .lpt-summary {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px 8px calc(var(--lpt-icon-size) + 14px);
+}
+.lpt-absent[open] > .lpt-summary,
+.lpt-resolved[open] > .lpt-summary {
+  border-bottom: 1px dashed rgba(210, 174, 246, 0.24);
+}
+.lpt-resolved > .lpt-note {
+  margin: 6px 8px;
+}
 
 /* ---- 5. Forms & dedicated Contact Edit view ---- */
 .lpt-scene-when > .lpt-form {
@@ -3059,10 +3082,10 @@
 /* Closed-phone display: one button, no clock timer or separate overlay. */
 .lpt-root {
   --lpt-outer-width: 174px;
-  --lpt-outer-height: 80px;
+  --lpt-outer-height: auto;
   --lpt-outer-art-width: 34px;
   --lpt-outer-gap: 6px;
-  --lpt-outer-padding: 6px;
+  --lpt-outer-padding: 5px 9px;
   --lpt-outer-bg: var(--lpt-card-bg);
   --lpt-outer-color: var(--lpt-text);
   --lpt-outer-border: var(--lpt-accent);
@@ -3072,15 +3095,16 @@
   --lpt-outer-icon-size: 16px;
 }
 .lpt-launcher.has-outer-display {
-  width:var(--lpt-outer-width);height:var(--lpt-outer-height);
+  width:max-content;max-width:var(--lpt-outer-width);height:var(--lpt-outer-height);
   min-width:44px;min-height:44px;
-  grid-template-columns:var(--lpt-outer-art-width) minmax(0,1fr);
+  grid-template-columns:var(--lpt-outer-art-width) minmax(0,max-content);
+  align-items:center;
   gap:var(--lpt-outer-gap);
   font-family:var(--lpt-font);text-align:left;
 }
-.lpt-launcher.has-outer-display > .lpt-launcher-image {width:100%;height:100%;object-fit:contain;}
+.lpt-launcher.has-outer-display > .lpt-launcher-image {width:var(--lpt-outer-art-width);height:var(--lpt-outer-art-width);object-fit:contain;}
 .lpt-outer-screen {
-  display:flex;flex-direction:column;justify-content:center;gap:3px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
   width:100%;height:100%;min-width:0;box-sizing:border-box;
   padding:var(--lpt-outer-padding);border:1px solid var(--lpt-outer-border);
   border-radius:var(--lpt-outer-radius);background:var(--lpt-outer-bg);color:var(--lpt-outer-color);

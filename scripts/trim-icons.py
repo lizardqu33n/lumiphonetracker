@@ -28,14 +28,14 @@ def build(source):
    return 'data:image/png;base64,'+base64.b64encode(data).decode()
   result=URI.sub(crop,text)
   if name=='ui-icons.ts':result=re.sub(r'UI_ICON_RAW_BYTES=\d+',f'UI_ICON_RAW_BYTES={raw_total}',result)
-  result=re.sub(r'^(/\*.*?\*/|//[^\n]*)', '// Supplied artwork; transparent margins cropped without resizing or recoloring. See docs/ICON-CROPS.json.',result,count=1,flags=re.S if text.startswith('/*') else 0)
+  result=re.sub(r'^(/\*.*?\*/|//[^\n]*)', '// Supplied artwork; transparent margins cropped without resizing or recoloring. See dev/ICON-CROPS.json.',result,count=1,flags=re.S if text.startswith('/*') else 0)
   (ROOT/'src'/name).write_bytes(result.replace('\r\n','\n').encode('utf-8'))
   report['files'].append({'module':name,'before_bytes':before,'after_bytes':len(result.encode('utf-8'))})
  assert len(report['assets'])==70
  report['cropped_count']=converted
- (ROOT/'docs/ICON-CROPS.json').write_bytes((json.dumps(report,indent=2)+'\n').encode())
+ (ROOT/'dev/ICON-CROPS.json').write_bytes((json.dumps(report,indent=2)+'\n').encode())
  # Keep the earlier downscale provenance while pointing the current asset audit to cropped bytes.
- p=ROOT/'docs/ASSET-OPTIMIZATION.json';optimization=json.loads(p.read_text(encoding='utf-8'))
+ p=ROOT/'dev/ASSET-OPTIMIZATION.json';optimization=json.loads(p.read_text(encoding='utf-8'))
  for cell in optimization['assets']:
   cropped=next(a for a in report['assets'] if a['module']==cell['module'] and a['name']==cell['name'])
   cell['pre_trim']={'size':cropped['source_size'],'png_sha256':cropped['source_png_sha256'],'rgba_sha256':cropped['source_rgba_sha256'],'alpha_histogram':cropped['source_alpha_histogram'],'edge_alpha_max':cropped['source_edge_alpha_max']};cell['crop_bounds']=cropped['bounds']
@@ -47,7 +47,7 @@ def build(source):
  optimization.pop('bundle',None);p.write_bytes((json.dumps(optimization,indent=2)+'\n').encode())
  print(f'Cropped {converted} padded images; {70-converted} already tight. All nonzero-alpha pixels preserved.')
 def check():
- report=json.loads((ROOT/'docs/ICON-CROPS.json').read_text(encoding='utf-8'));count=0
+ report=json.loads((ROOT/'dev/ICON-CROPS.json').read_text(encoding='utf-8'));count=0
  for name in MODULES:
   text=(ROOT/'src'/name).read_text(encoding='utf-8')
   for match in URI.finditer(text):

@@ -82,7 +82,7 @@ Open the **Phone** tab in the Lumiverse sidebar to manage:
 * [Architecture overview](docs/ARCHITECTURE.md)
 * [Custom CSS & styling reference](STYLING.md)
 * [Changelog](CHANGELOG.md)
-* [Testing & verification log](TESTING.md)
+* [Testing & verification log](dev/TESTING.md)
 * [Third-party asset notices](THIRD-PARTY-NOTICES.md)
 
 ## Development

@@ -1,6 +1,6 @@
 import {test,expect} from "bun:test";
 import {createHash} from "node:crypto";
-import cropReport from "../docs/ICON-CROPS.json";
+import cropReport from "../dev/ICON-CROPS.json";
 import {UI_ICONS,UI_ICON_RAW_BYTES} from "../src/ui-icons";
 
 test("eight supplied sidebar PNGs use tight transparent crops with audited artwork",()=>{

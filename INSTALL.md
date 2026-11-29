@@ -52,7 +52,7 @@ Make up phone/email (fake) is a separate off-by-default wizard option and a deli
 
 Opening/restarting a chat and Refresh may read history once. Normal new replies are processed from their saved-message event; views/macros read current saved state. Regeneration, swipes, deletion, merges and complex edited histories may need a full rebuild to preserve the correct selected sources. Long stored journals still have a cost. The update does not prove that every server lag or memory-pressure issue is fixed.
 
-If an update appears stale, use Refresh tracker. Keep the preset line above. If generation fails, record the exact server error and time; an interceptor timeout and a model/provider failure are different paths. See TESTING.md and docs/SIMPLE-WORKFLOW.md for the limits of local verification.
+If an update appears stale, use Refresh tracker. Keep the preset line above. If generation fails, record the exact server error and time; an interceptor timeout and a model/provider failure are different paths. See dev/TESTING.md and docs/SIMPLE-WORKFLOW.md for the limits of local verification.
 
 ## Optional split placement
 

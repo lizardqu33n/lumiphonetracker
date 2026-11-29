@@ -28,10 +28,10 @@ def build(source):
   (ROOT/'src'/name).write_bytes(optimized.replace('\r\n','\n').encode('utf-8'))
   report['files'].append({"module":name,"source_module_bytes":before,"module_bytes":len(optimized.encode()),"source_png_bytes":original_total,"png_bytes":output_total})
  assert len(report['assets'])==44
- (ROOT/'docs/ASSET-OPTIMIZATION.json').write_bytes((json.dumps(report,indent=2)+'\n').encode())
+ (ROOT/'dev/ASSET-OPTIMIZATION.json').write_bytes((json.dumps(report,indent=2)+'\n').encode())
  print(json.dumps(report['files'],indent=2))
 def check():
- report=json.loads((ROOT/'docs/ASSET-OPTIMIZATION.json').read_text(encoding='utf-8'));count=0
+ report=json.loads((ROOT/'dev/ASSET-OPTIMIZATION.json').read_text(encoding='utf-8'));count=0
  for name in SIZES:
   text=(ROOT/'src'/name).read_text(encoding='utf-8')
   for match in PATTERN.finditer(text):

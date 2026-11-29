@@ -1990,12 +1990,14 @@ function readPersonal(value, warn = () => {}) {
 function selectedWording(p, t) {
   return p.wordings[t].find((w) => w.id === p.selected[t])?.text;
 }
+var idSeq = 0;
+var fallbackId = () => "p-" + Date.now().toString(36) + "-" + (++idSeq).toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 
 class PersonalStore {
-  io;
   queues = new Map;
+  io;
   constructor(io) {
-    this.io = io;
+    this.io = { ...io, uuid: io.uuid ?? fallbackId };
   }
   serial(user, action) {
     if (!user.trim())
@@ -2027,7 +2029,7 @@ class PersonalStore {
         const title = name(change.name);
         if ([...builtInPresets(), ...p.presets].some((x) => x.name.toLowerCase() === title.toLowerCase()))
           throw Error("Choose a different name.");
-        p.presets.push({ id: crypto.randomUUID(), name: title, settings: presetSnapshot(snapshot) });
+        p.presets.push({ id: this.io.uuid(), name: title, settings: presetSnapshot(snapshot) });
       } else if (change.kind === "auto_start") {
         if (typeof change.value !== "boolean")
           throw Error("Invalid change");
@@ -2076,7 +2078,7 @@ class PersonalStore {
           } else {
             if (p.wordings.main.length + p.wordings.helper.length >= 10)
               throw Error("You can save up to 10 custom wordings.");
-            const w = { id: crypto.randomUUID(), name: title, text: change.text };
+            const w = { id: this.io.uuid(), name: title, text: change.text };
             p.wordings[t].push(w);
             p.selected[t] = w.id;
           }
@@ -5464,7 +5466,7 @@ var preferences = new PreferenceStore({
   read: async (userId) => atOperation("appearance.read", () => spindle.userStorage.getJson("appearance.json", { fallback: defaultPreferences(), userId })),
   write: async (userId, value) => atOperation("appearance.write", () => spindle.userStorage.setJson("appearance.json", value, { userId }))
 });
-var personal = new PersonalStore({ read: (userId) => atOperation("personal.read", () => spindle.userStorage.getJson("personal-settings.json", { fallback: emptyPersonal(), userId })), write: (userId, value) => atOperation("personal.write", () => spindle.userStorage.setJson("personal-settings.json", value, { userId })), warn });
+var personal = new PersonalStore({ read: (userId) => atOperation("personal.read", () => spindle.userStorage.getJson("personal-settings.json", { fallback: emptyPersonal(), userId })), write: (userId, value) => atOperation("personal.write", () => spindle.userStorage.setJson("personal-settings.json", value, { userId })), warn, uuid: () => crypto.randomUUID() });
 var mainWording = async (userId) => selectedWording(await personal.read(userId), "main");
 var messageReads = new MessageReads({
   read: (userId, chatId) => atOperation("receipts.read", () => spindle.userStorage.getJson(`message-reads/${chatPath(chatId)}`, { fallback: emptyReads(), userId })),

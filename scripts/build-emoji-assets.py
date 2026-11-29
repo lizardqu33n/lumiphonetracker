@@ -21,8 +21,8 @@ def build(paths):
             assets[name]="data:image/png;base64,"+base64.b64encode(data).decode();raw_total+=len(data)
             report["cells"].append({"name":name,"source":Path(source).name,"bounds":[i%4*w,i//4*h,(i%4+1)*w,(i//4+1)*h],"size":list(cell.size),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"rgba_sha256":hashlib.sha256(cell.tobytes()).hexdigest(),"alpha_min_max":list(cell.getchannel("A").getextrema())})
     report["raw_png_bytes"]=raw_total;report["data_uri_characters"]=sum(map(len,assets.values()))
-    module="/** 28 supplied emoji, lossless full-grid cells; see docs/EMOJI-ASSETS.json. */\nexport const EMOJI_IMAGES = "+json.dumps(assets,indent=2)+" as const;\nexport type EmojiName=keyof typeof EMOJI_IMAGES;\nexport const EMOJI_NAMES=Object.keys(EMOJI_IMAGES) as EmojiName[];\n"
-    (root/"src/emoji-assets.ts").write_text(module,encoding="utf-8",newline="\n");(root/"docs/EMOJI-ASSETS.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+    module="/** 28 supplied emoji, lossless full-grid cells; see dev/EMOJI-ASSETS.json. */\nexport const EMOJI_IMAGES = "+json.dumps(assets,indent=2)+" as const;\nexport type EmojiName=keyof typeof EMOJI_IMAGES;\nexport const EMOJI_NAMES=Object.keys(EMOJI_IMAGES) as EmojiName[];\n"
+    (root/"src/emoji-assets.ts").write_text(module,encoding="utf-8",newline="\n");(root/"dev/EMOJI-ASSETS.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({k:report[k] for k in ["raw_png_bytes","data_uri_characters"]}))
 if __name__=="__main__":
     if len(sys.argv)!=4:raise SystemExit("Pass the original base, extra and final spritesheet PNG paths.")

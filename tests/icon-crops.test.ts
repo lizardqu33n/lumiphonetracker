@@ -1,7 +1,7 @@
 import {test,expect} from "bun:test";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import report from "../docs/ICON-CROPS.json";
+import report from "../dev/ICON-CROPS.json";
 import {rgba} from "./png";
 
 test("all 70 static icons keep every nonzero-alpha pixel and have tight proportional canvases",()=>{
