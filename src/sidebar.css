@@ -728,3 +728,128 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   background: color-mix(in srgb, var(--lpt-side-btn-bg) 10%, var(--lpt-side-inner) 90%);
   color: var(--lpt-side-text);
 }
+
+/* Pass 1b refinements: icon-only toolbar + '?', collapsible field groups, denser App Store, compact Browse buttons */
+.lpt-recovery-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 6px;
+}
+.lpt-toolbar-button {
+  justify-content: center;
+  min-height: 36px;
+  padding: 5px 6px;
+}
+.lpt-toolbar-icon {width: 22px; height: 22px;}
+.lpt-toolbar-label {display: none !important;}
+.lpt-toolbar-help {width: 26px; height: 26px; min-width: 26px; min-height: 26px;}
+.lpt-toolbar-help-box {margin: 6px 10px 2px;}
+
+/* Better App Store grid density: uses horizontal space evenly */
+.lpt-store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+  gap: 8px 4px;
+  padding: 2px 0 4px;
+}
+.lpt-store-icon {width: 48px; height: 48px;}
+.lpt-store-icon .lpt-app-image {width: 32px; height: 32px;}
+.lpt-store-button {top: 2px; right: 4px;}
+
+/* Collapsible multi-option field groups & flat single-option toggles */
+.lpt-side-group.is-collapsible {
+  padding: 0;
+  display: block;
+}
+.lpt-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 5px;
+  transition: background-color 110ms ease;
+}
+.lpt-group-summary:hover {background: var(--lpt-side-hover);}
+.lpt-group-summary::-webkit-details-marker {display: none;}
+.lpt-group-summary .lpt-side-legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  flex: 1;
+}
+.lpt-group-count {
+  font-family: var(--lpt-side-body-font);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-muted);
+}
+.lpt-group-summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--lpt-side-muted);
+  border-bottom: 1.5px solid var(--lpt-side-muted);
+  transform: rotate(-45deg);
+  transition: transform 130ms ease;
+}
+.lpt-side-group.is-collapsible[open] > .lpt-group-summary {
+  border-bottom: 1px solid var(--lpt-side-border);
+  border-radius: 5px 5px 0 0;
+}
+.lpt-side-group.is-collapsible[open] > .lpt-group-summary::after {
+  transform: rotate(45deg);
+  border-color: var(--lpt-side-btn-bg);
+}
+.lpt-group-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 9px 9px;
+}
+.lpt-side-singles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 4px;
+}
+.lpt-side-group.is-single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin: 4px 0 6px;
+}
+.lpt-wording {margin-top: 0;}
+
+/* Compact Browse button on CSS file uploads */
+.lpt-style-upload {gap: 5px; margin: 8px 0 4px; font-size: 12px;}
+.lpt-css-file {
+  min-height: 30px !important;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.lpt-css-file::file-selector-button {
+  min-height: 28px !important;
+  padding: 3px 10px;
+  margin-right: 8px;
+  border: 1.5px solid var(--lpt-side-outline);
+  border-radius: 4px;
+  background: var(--lpt-side-btn-bg);
+  color: var(--lpt-side-btn-text);
+  font-family: var(--lpt-side-pixel-font);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 1px 1px 0 var(--lpt-side-shadow);
+  cursor: pointer;
+}

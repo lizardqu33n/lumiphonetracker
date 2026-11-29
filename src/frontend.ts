@@ -196,8 +196,11 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       if(origin===epoch){const category=failureCategory(error,"validation rejected");showModelError(category==="timeout"?"The request timed out. Try again.":failureLabel(category));}
     }).finally(()=>{if(origin===epoch){refreshPending=false;updateBusy();}});
   });
-  recoveryActions.setAttribute("role","toolbar");recoveryActions.setAttribute("aria-label","Phone actions");recoveryActions.append(open,refreshButton,resetButton);
-  const results=document.createElement("div");results.className="lpt-toolbar-results";results.append(...statuses);
+  const toolbarHelpBox=document.createElement("p");toolbarHelpBox.className="lpt-help-popover lpt-toolbar-help-box";toolbarHelpBox.textContent="Phone: Open phone · Refresh: Re-read saved messages (no AI call) · Palette: Reset custom CSS";toolbarHelpBox.hidden=true;
+  const toolbarHelpBtn=document.createElement("button");toolbarHelpBtn.type="button";toolbarHelpBtn.className="lpt-help-btn lpt-toolbar-help";toolbarHelpBtn.textContent="?";toolbarHelpBtn.setAttribute("aria-label","Help: Top toolbar icons");toolbarHelpBtn.setAttribute("aria-expanded","false");toolbarHelpBtn.title="What do these icons do?";
+  toolbarHelpBtn.addEventListener("click",()=>{const show=toolbarHelpBox.hidden;toolbarHelpBox.hidden=!show;toolbarHelpBtn.setAttribute("aria-expanded",String(show));});
+  recoveryActions.setAttribute("role","toolbar");recoveryActions.setAttribute("aria-label","Phone actions");recoveryActions.append(open,refreshButton,resetButton,toolbarHelpBtn);
+  const results=document.createElement("div");results.className="lpt-toolbar-results";results.append(toolbarHelpBox,...statuses);
   const scroll=document.createElement("div");scroll.className="lpt-sidebar-scroll lpt-sidebar-style-boundary";scroll.append(help);panel.append(recoveryActions,results,scroll);tab.root.append(panel);
   sidebar=new Sidebar(scroll,{setup,personal,update:async(settings,revision)=>await update({settings},revision),connections:async()=>await requestTracker("phone_connections") as ConnectionsInfo,css:change=>prefsChange(change),applyCSS:change=>{if(change.sidebarCss!==undefined)applySidebarStyle(change.sidebarCss);if(change.css!==undefined)view?.applyCSS(change.css);appearanceEpoch++;preferences={...preferences,...change};}},preferences);
   updateBusy();disposers.push(()=>{clearTimeout(toolbarTimer);for(const r of personalRequests.values()){clearTimeout(r.timer);r.reject(Error("Closed"));}personalRequests.clear();sidebar?.destroy();},()=>tab.destroy());

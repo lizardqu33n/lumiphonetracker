@@ -3,7 +3,7 @@ import {parseWordingBlocks,serializeWordingBlocks} from "./wording";
 import type {PhoneSnapshot as Document} from "./ui-snapshot";
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,text?:string)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 export class PersonalControls {
- readonly defaults=el("div","lpt-personal-defaults");readonly presets=el("div","lpt-personal-presets");readonly wording=el("details","lpt-wording");
+ readonly defaults=el("div","lpt-personal-defaults");readonly presets=el("div","lpt-personal-presets");readonly wording=el("div","lpt-wording");
  private p=emptyPersonal();private templates={main:"",helper:""};private doc:Document|null=null;private chat:string|null|undefined;private epoch=0;private pending=false;private loaded=false;private error="";
  private preset="default";private presetName="";private confirm=false;private target:WordingTarget="main";private choice="default";private copy=false;private title="";private text="";private preview="";private count="";private note="";
  private wordingMode:"blocks"|"full"="blocks";private openBlock:string|null=null;
@@ -38,7 +38,6 @@ export class PersonalControls {
  this.button(actions,"Delete",()=>void this.run({kind:"preset_delete",id:this.preset}),builtin,"is-subtle");
  this.presets.append(el("p","lpt-personal-status",this.error));
 
- const summary=el("summary","lpt-side-css-summary","Prompt wording · All my chats");this.wording.append(summary);
  this.target="main";
  const isReadOnly=!this.copy&&this.choice==="default";
  const topRow=el("div","lpt-personal-row lpt-personal-select-row");

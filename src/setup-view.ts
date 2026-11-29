@@ -6,7 +6,7 @@ import type {SetupDecision} from "./setup-review";
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,text?:string)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 export type SetupRequest=(action:"prepare"|"run"|"save"|"choices"|"choices_save",data:Record<string,unknown>)=>Promise<Record<string,unknown>>;
 export class SetupView {
- readonly root=el("section","lpt-setup is-open");private doc:Document|null=null;private settingsKey="";private chat:string|null=null;private epoch=0;private busy=false;private chosen=new Set<SetupField>();private loadingChoices=false;private error=false;
+ readonly root=el("section","lpt-setup is-open");private doc:Document|null=null;private settingsKey="";private chat:string|null=null;private epoch=0;private busy=false;private openGroups=new Set<string>();private chosen=new Set<SetupField>();private loadingChoices=false;private error=false;
  private plan:{id:string;charactersRead:number;messagesRead:number;requests:number}|null=null;private preview:SetupData|null=null;private message="";private decisions=new Map<number,SetupDecision>();
  constructor(private request:SetupRequest){this.render();}
  receive(doc:Document|null):void {const key=JSON.stringify([doc?.chatId,doc?.trackingEnabled,doc?.settings]);const unchanged=key===this.settingsKey;this.settingsKey=key;this.doc=doc;if(this.chat!==(doc?.chatId??null)){this.chat=doc?.chatId??null;this.epoch++;this.chosen.clear();this.plan=null;this.preview=null;this.decisions.clear();this.busy=false;this.message="";this.error=false;this.loadingChoices=!!doc;if(doc)void this.loadChoices(this.epoch);}if(!unchanged)this.render();}
@@ -34,13 +34,27 @@ export class SetupView {
   this.root.replaceChildren();if(!this.doc){this.root.append(el("p","lpt-setup-hint","Open a chat to use setup."));return;}
   if(!this.plan){
    this.root.append(el("p","lpt-setup-question","What do you want to add?"));
-   for(const group of SETUP_GROUPS){const fields=el("fieldset","lpt-side-group lpt-setup-fields");const head=el("div","lpt-setup-group-head");head.append(el("legend","lpt-side-legend",group.app));
-    if(group.fields.length>1){const actions=el("div","lpt-setup-group-actions");for(const [label,on] of [["Select all",true],["Clear all",false]] as const){const button=this.button(actions,label,()=>this.setGroup(group.fields,on),"lpt-setup-link");button.setAttribute("aria-label",`${label} ${group.app} fields`);button.disabled=this.busy||this.loadingChoices||!this.doc.settings.apps[group.app];}head.append(actions);}
-    fields.append(head);
-    for(const [field,title] of group.fields){const label=el("label","lpt-toggle-chip lpt-setup-choice"),input=el("input","lpt-side-checkbox lpt-setup-checkbox");input.type="checkbox";input.setAttribute("role","switch");input.dataset.field=field;input.checked=this.chosen.has(field)&&!!this.doc.settings.apps[group.app];input.disabled=this.busy||this.loadingChoices||!this.doc.settings.apps[group.app];input.setAttribute("aria-label",title);input.addEventListener("change",()=>{if(!input.isConnected||this.busy)return;if(input.checked)this.chosen.add(field);else this.chosen.delete(field);this.persistChoices();});label.append(input,el("span","lpt-setup-choice-label",title));fields.append(label);}
-    if(!this.doc.settings.apps[group.app])fields.append(el("small","lpt-setup-hint","Add this app in the App Store first."));this.root.append(fields);
+   for(const group of SETUP_GROUPS){
+    const appOn=!!this.doc.settings.apps[group.app];
+    const selectedCount=group.fields.filter(([field])=>this.chosen.has(field)&&appOn).length;
+    const makeChoice=(field:SetupField,title:string)=>{
+     const label=el("label","lpt-toggle-chip lpt-setup-choice"),input=el("input","lpt-side-checkbox lpt-setup-checkbox");input.type="checkbox";input.setAttribute("role","switch");input.dataset.field=field;input.checked=this.chosen.has(field)&&appOn;input.disabled=this.busy||this.loadingChoices||!appOn;input.setAttribute("aria-label",title);input.addEventListener("change",()=>{if(!input.isConnected||this.busy)return;if(input.checked)this.chosen.add(field);else this.chosen.delete(field);this.persistChoices();this.render();});label.append(input,el("span","lpt-setup-choice-label",title));return label;
+    };
+    if(group.fields.length>1){
+     const details=el("details","lpt-side-group lpt-setup-fields is-collapsible");details.open=this.openGroups.has(group.app);
+     details.addEventListener("toggle",()=>{if(details.isConnected){if(details.open)this.openGroups.add(group.app);else this.openGroups.delete(group.app);}});
+     const summary=el("summary","lpt-group-summary");summary.append(el("span","lpt-side-legend",group.app),el("span","lpt-group-count",`${selectedCount}/${group.fields.length}`));details.append(summary);
+     const body=el("div","lpt-group-body");
+     const actions=el("div","lpt-setup-group-actions");for(const [label,on] of [["Select all",true],["Clear all",false]] as const){const button=this.button(actions,label,()=>this.setGroup(group.fields,on),"lpt-setup-link");button.setAttribute("aria-label",`${label} ${group.app} fields`);button.disabled=this.busy||this.loadingChoices||!appOn;}body.append(actions);
+     for(const [field,title] of group.fields)body.append(makeChoice(field,title));
+     if(!appOn)body.append(el("small","lpt-setup-hint","Add this app in the App Store first."));details.append(body);this.root.append(details);
+    }else{
+     const row=el("div","lpt-side-group lpt-setup-fields is-single");
+     for(const [field,title] of group.fields)row.append(makeChoice(field,title));
+     if(!appOn)row.append(el("small","lpt-setup-hint","Add this app in the App Store first."));this.root.append(row);
+    }
    }
-   const footer=el("div","lpt-setup-footer"),helpBox=el("p","lpt-help-popover","Uses the saved connection selected above only when you run setup. Reads the card, your persona, and attached/global lorebooks (Scene excluded). These import choices do not change tracking switches.");helpBox.hidden=true;
+   const footer=el("div","lpt-setup-footer"),helpBox=el("p","lpt-help-popover","Uses your main chat connection only when you run setup. Reads the card, your persona, and attached/global lorebooks (Scene excluded). These import choices do not change tracking switches.");helpBox.hidden=true;
    const reviewBtn=this.button(footer,"Review input",()=>void this.act("prepare"));reviewBtn.disabled=this.busy||this.loadingChoices;
    const helpBtn=el("button","lpt-help-btn","?");helpBtn.type="button";helpBtn.setAttribute("aria-label","Help: Setup wizard");helpBtn.setAttribute("aria-expanded","false");helpBtn.addEventListener("click",()=>{const show=helpBox.hidden;helpBox.hidden=!show;helpBtn.setAttribute("aria-expanded",String(show));});
    footer.append(helpBtn);this.root.append(footer,helpBox);

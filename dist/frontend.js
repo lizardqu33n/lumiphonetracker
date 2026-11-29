@@ -7023,6 +7023,7 @@ class SetupView {
   chat = null;
   epoch = 0;
   busy = false;
+  openGroups = new Set;
   chosen = new Set;
   loadingChoices = false;
   error = false;
@@ -7158,26 +7159,15 @@ class SetupView {
     if (!this.plan) {
       this.root.append(el2("p", "lpt-setup-question", "What do you want to add?"));
       for (const group of SETUP_GROUPS) {
-        const fields = el2("fieldset", "lpt-side-group lpt-setup-fields");
-        const head = el2("div", "lpt-setup-group-head");
-        head.append(el2("legend", "lpt-side-legend", group.app));
-        if (group.fields.length > 1) {
-          const actions = el2("div", "lpt-setup-group-actions");
-          for (const [label, on] of [["Select all", true], ["Clear all", false]]) {
-            const button = this.button(actions, label, () => this.setGroup(group.fields, on), "lpt-setup-link");
-            button.setAttribute("aria-label", `${label} ${group.app} fields`);
-            button.disabled = this.busy || this.loadingChoices || !this.doc.settings.apps[group.app];
-          }
-          head.append(actions);
-        }
-        fields.append(head);
-        for (const [field, title] of group.fields) {
+        const appOn = !!this.doc.settings.apps[group.app];
+        const selectedCount = group.fields.filter(([field]) => this.chosen.has(field) && appOn).length;
+        const makeChoice = (field, title) => {
           const label = el2("label", "lpt-toggle-chip lpt-setup-choice"), input = el2("input", "lpt-side-checkbox lpt-setup-checkbox");
           input.type = "checkbox";
           input.setAttribute("role", "switch");
           input.dataset.field = field;
-          input.checked = this.chosen.has(field) && !!this.doc.settings.apps[group.app];
-          input.disabled = this.busy || this.loadingChoices || !this.doc.settings.apps[group.app];
+          input.checked = this.chosen.has(field) && appOn;
+          input.disabled = this.busy || this.loadingChoices || !appOn;
           input.setAttribute("aria-label", title);
           input.addEventListener("change", () => {
             if (!input.isConnected || this.busy)
@@ -7187,15 +7177,49 @@ class SetupView {
             else
               this.chosen.delete(field);
             this.persistChoices();
+            this.render();
           });
           label.append(input, el2("span", "lpt-setup-choice-label", title));
-          fields.append(label);
+          return label;
+        };
+        if (group.fields.length > 1) {
+          const details = el2("details", "lpt-side-group lpt-setup-fields is-collapsible");
+          details.open = this.openGroups.has(group.app);
+          details.addEventListener("toggle", () => {
+            if (details.isConnected) {
+              if (details.open)
+                this.openGroups.add(group.app);
+              else
+                this.openGroups.delete(group.app);
+            }
+          });
+          const summary = el2("summary", "lpt-group-summary");
+          summary.append(el2("span", "lpt-side-legend", group.app), el2("span", "lpt-group-count", `${selectedCount}/${group.fields.length}`));
+          details.append(summary);
+          const body = el2("div", "lpt-group-body");
+          const actions = el2("div", "lpt-setup-group-actions");
+          for (const [label, on] of [["Select all", true], ["Clear all", false]]) {
+            const button = this.button(actions, label, () => this.setGroup(group.fields, on), "lpt-setup-link");
+            button.setAttribute("aria-label", `${label} ${group.app} fields`);
+            button.disabled = this.busy || this.loadingChoices || !appOn;
+          }
+          body.append(actions);
+          for (const [field, title] of group.fields)
+            body.append(makeChoice(field, title));
+          if (!appOn)
+            body.append(el2("small", "lpt-setup-hint", "Add this app in the App Store first."));
+          details.append(body);
+          this.root.append(details);
+        } else {
+          const row = el2("div", "lpt-side-group lpt-setup-fields is-single");
+          for (const [field, title] of group.fields)
+            row.append(makeChoice(field, title));
+          if (!appOn)
+            row.append(el2("small", "lpt-setup-hint", "Add this app in the App Store first."));
+          this.root.append(row);
         }
-        if (!this.doc.settings.apps[group.app])
-          fields.append(el2("small", "lpt-setup-hint", "Add this app in the App Store first."));
-        this.root.append(fields);
       }
-      const footer = el2("div", "lpt-setup-footer"), helpBox = el2("p", "lpt-help-popover", "Uses the saved connection selected above only when you run setup. Reads the card, your persona, and attached/global lorebooks (Scene excluded). These import choices do not change tracking switches.");
+      const footer = el2("div", "lpt-setup-footer"), helpBox = el2("p", "lpt-help-popover", "Uses your main chat connection only when you run setup. Reads the card, your persona, and attached/global lorebooks (Scene excluded). These import choices do not change tracking switches.");
       helpBox.hidden = true;
       const reviewBtn = this.button(footer, "Review input", () => void this.act("prepare"));
       reviewBtn.disabled = this.busy || this.loadingChoices;
@@ -7444,7 +7468,7 @@ class PersonalControls {
   request;
   defaults = el3("div", "lpt-personal-defaults");
   presets = el3("div", "lpt-personal-presets");
-  wording = el3("details", "lpt-wording");
+  wording = el3("div", "lpt-wording");
   p = emptyPersonal();
   templates = { main: "", helper: "" };
   doc = null;
@@ -7670,8 +7694,6 @@ class PersonalControls {
     this.button(actions, "Rename", () => void this.run({ kind: "preset_rename", id: this.preset, name: this.presetName }), builtin, "is-subtle");
     this.button(actions, "Delete", () => void this.run({ kind: "preset_delete", id: this.preset }), builtin, "is-subtle");
     this.presets.append(el3("p", "lpt-personal-status", this.error));
-    const summary = el3("summary", "lpt-side-css-summary", "Prompt wording · All my chats");
-    this.wording.append(summary);
     this.target = "main";
     const isReadOnly = !this.copy && this.choice === "default";
     const topRow = el3("div", "lpt-personal-row lpt-personal-select-row");
@@ -7837,6 +7859,7 @@ class Sidebar {
   epoch = 0;
   saving = false;
   open = new Set(["apps"]);
+  openTrack = new Set;
   cssOpen = false;
   fileEpoch = { css: 0, sidebarCss: 0 };
   alive = true;
@@ -7869,8 +7892,6 @@ class Sidebar {
       this.connectionsPending = false;
       this.saving = false;
       this.info = { available: false, choices: [], note: doc?.trackingEnabled === false ? "Tracking is off." : "Loading connections..." };
-      if (doc && doc.trackingEnabled !== false && this.open.has("setup"))
-        this.connections();
     }
     if (!unchanged)
       this.render();
@@ -8038,8 +8059,6 @@ class Sidebar {
       if (!details.isConnected)
         return;
       if (details.open) {
-        if (key === "setup")
-          this.connections();
         this.open.clear();
         this.open.add(key);
         for (const other of Array.from(this.root.querySelectorAll(".lpt-side-section")))
@@ -8169,58 +8188,60 @@ class Sidebar {
     if (this.doc) {
       if (!ALL_APPS.some((a) => this.doc.settings.apps[a]))
         track.append(node("p", "lpt-side-help", "Add an app in App Store to choose what it tracks."));
+      const singles = node("div", "lpt-side-singles");
+      const titles = { location: "Location", time: "Time", date: "Date", present: "Who is present", roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts", people: "People", items: "Key items", rules: "Rules", plots: "Plots", misc: "Misc", locations: "Locations", weather: "Condition", temperature: "Temperature", description: "Description", alert: "Alerts", season: "Season", messages: "Messages", calls: "Calls", email: "Email", balance: "Balance", transactions: "Transactions", calendar: "Events and alarms" };
+      const hints = { location: "Exact place and wider area.", time: "Established story time.", date: "Established story date.", present: "Everyone present, by name.", roles: "Known roles and affiliations.", physical: "Observable physical condition.", mood: "Established mood, NPCs only.", position: "Known facing and relative position.", attire: "Worn and recently removed items.", thoughts: "Short private thoughts, NPCs only.", people: "People with a reason to return.", items: "Only items with a specific story function.", rules: "Stated principles or restrictions.", plots: "Promises, meetings and pending events.", misc: "Your own notes; you choose what the AI sees.", locations: "Meaningful places and known details.", weather: "Only weather established in the story.", messages: "Texts actually sent in the story.", calls: "Calls established in the story.", email: "Emails actually sent in the story.", balance: "Only the last stated balance; never calculated.", transactions: "Only stated transactions; never adjusts a balance.", calendar: "Established events and story-time alarms; no device clock." };
       for (const app of ALL_APPS.filter((a) => this.doc.settings.apps[a])) {
-        const group = node("fieldset", "lpt-side-group");
-        group.append(node("legend", "lpt-side-legend", app));
-        for (const key of APP_FIELDS[app]) {
-          const field = key.split(".").at(-1);
-          const titles = { location: "Location", time: "Time", date: "Date", present: "Who is present", roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts", people: "People", items: "Key items", rules: "Rules", plots: "Plots", misc: "Misc", locations: "Locations", weather: "Condition", temperature: "Temperature", description: "Description", alert: "Alerts", season: "Season", messages: "Messages", calls: "Calls", email: "Email", balance: "Balance", transactions: "Transactions", calendar: "Events and alarms" };
-          const hints = { location: "Exact place and wider area.", time: "Established story time.", date: "Established story date.", present: "Everyone present, by name.", roles: "Known roles and affiliations.", physical: "Observable physical condition.", mood: "Established mood, NPCs only.", position: "Known facing and relative position.", attire: "Worn and recently removed items.", thoughts: "Short private thoughts, NPCs only.", people: "People with a reason to return.", items: "Only items with a specific story function.", rules: "Stated principles or restrictions.", plots: "Promises, meetings and pending events.", misc: "Your own notes; you choose what the AI sees.", locations: "Meaningful places and known details.", weather: "Only weather established in the story.", messages: "Texts actually sent in the story.", calls: "Calls established in the story.", email: "Emails actually sent in the story.", balance: "Only the last stated balance; never calculated.", transactions: "Only stated transactions; never adjusts a balance.", calendar: "Established events and story-time alarms; no device clock." };
-          this.toggle(group, key, key === "weather.time" ? "Time from Scene" : key === "weather.date" ? "Date from Scene" : titles[field], hints[field] ?? "Show this field when the story establishes it.", this.doc.settings.enabled[key], (on) => ({ enabled: { [key]: on } }), true);
-        }
-        if (app === "Weather") {
-          const label = node("label", "lpt-side-label lpt-weather-unit-label", "Temperature unit");
-          const select = node("select", "lpt-weather-unit");
-          for (const value of ["F", "C"]) {
-            const option = node("option", "", value);
-            option.value = value;
-            select.append(option);
-          }
-          select.value = this.doc.settings.weatherUnit;
-          select.disabled = this.saving;
-          select.setAttribute("aria-label", "Temperature unit");
-          select.addEventListener("change", () => {
-            if (origin === this.epoch && select.isConnected)
-              this.save({ weatherUnit: select.value });
+        const fields = APP_FIELDS[app];
+        if (fields.length > 1) {
+          const details = node("details", "lpt-side-group is-collapsible");
+          details.open = this.openTrack.has(app);
+          details.addEventListener("toggle", () => {
+            if (details.isConnected) {
+              if (details.open)
+                this.openTrack.add(app);
+              else
+                this.openTrack.delete(app);
+            }
           });
-          label.title = "Changes the label only. The number stays the same.";
-          label.append(select);
-          group.append(label);
+          const enabledCount = fields.filter((k) => this.doc.settings.enabled[k]).length;
+          const summary = node("summary", "lpt-group-summary");
+          summary.append(node("span", "lpt-side-legend", app), node("span", "lpt-group-count", `${enabledCount}/${fields.length}`));
+          const body = node("div", "lpt-group-body");
+          for (const key of fields) {
+            const field = key.split(".").at(-1);
+            this.toggle(body, key, key === "weather.time" ? "Time from Scene" : key === "weather.date" ? "Date from Scene" : titles[field], hints[field] ?? "Show this field when the story establishes it.", this.doc.settings.enabled[key], (on) => ({ enabled: { [key]: on } }), true);
+          }
+          if (app === "Weather") {
+            const label = node("label", "lpt-side-label lpt-weather-unit-label", "Temperature unit");
+            const select = node("select", "lpt-weather-unit");
+            for (const value of ["F", "C"]) {
+              const option = node("option", "", value);
+              option.value = value;
+              select.append(option);
+            }
+            select.value = this.doc.settings.weatherUnit;
+            select.disabled = this.saving;
+            select.setAttribute("aria-label", "Temperature unit");
+            select.addEventListener("change", () => {
+              if (origin === this.epoch && select.isConnected)
+                this.save({ weatherUnit: select.value });
+            });
+            label.title = "Changes the label only. The number stays the same.";
+            label.append(select);
+            body.append(label);
+          }
+          details.append(summary, body);
+          track.append(details);
+        } else {
+          const key = fields[0], field = key.split(".").at(-1);
+          this.toggle(singles, key, titles[field], hints[field] ?? "Show this field when the story establishes it.", this.doc.settings.enabled[key], (on) => ({ enabled: { [key]: on } }), true);
         }
-        track.append(group);
       }
+      if (singles.children.length)
+        track.append(singles);
     }
     const setup = this.section("setup", "Setup wizard", "This chat");
-    if (this.doc) {
-      const label = node("label", "lpt-side-label", "Setup connection"), select = node("select", "lpt-helper-connection lpt-setup-connection");
-      select.setAttribute("aria-label", "Setup connection");
-      const empty = node("option", "", "Choose a connection");
-      empty.value = "";
-      select.append(empty);
-      for (const c of this.info.choices) {
-        const option = node("option", "", c.label);
-        option.value = c.id;
-        select.append(option);
-      }
-      select.value = this.doc.settings.connection_id ?? "";
-      select.disabled = !this.info.available || this.saving;
-      select.addEventListener("change", () => {
-        if (origin === this.epoch && select.isConnected && select.value)
-          this.save({ connection_id: select.value });
-      });
-      label.append(select);
-      setup.append(label, node("p", "lpt-side-help", this.info.available && this.doc.settings.connection_id && !this.info.choices.some((c) => c.id === this.doc.settings.connection_id) ? "Connection not found. Choose a saved connection." : this.info.note || "Used only when you run the setup wizard."));
-    }
     if (this.doc) {
       this.toggle(setup, "fakeAddresses", "Make up phone/email (fake)", "Made-up phone numbers and emails are fake. Don't assume they belong to the character or to any real person.", this.doc.settings.fakeAddresses, (on) => ({ fakeAddresses: on }));
       if (this.doc.settings.fakeAddresses) {
@@ -8242,6 +8263,8 @@ class Sidebar {
     this.appearance();
     const presets = this.section("presets", "Settings profiles", "All chats", "Save up to 20 profiles for switches, limits, and AI permissions. Applying a profile keeps your story data and hidden apps.");
     presets.append(this.personal.presets);
+    const prompts = this.section("prompts", "Prompts", "All chats", "Edit how the AI is instructed to fill each tracker section. Copy Default to edit; keep [[phone_syntax]] for the protected format.");
+    prompts.append(this.personal.wording);
     const advanced = this.section("advanced", "Advanced", "This chat");
     if (this.doc) {
       const numbers = node("div", "lpt-side-numbers");
@@ -8256,7 +8279,7 @@ class Sidebar {
         advanced.append(node("p", "lpt-side-help lpt-edit-warning", "Warning: AI updates can replace your edited fields. Use a field lock to keep a value fixed."));
       this.toggle(advanced, "inferMissing", "Let the AI fill in missing details", "Off by default. New inferred contact values are marked.", this.doc.settings.inferMissing, (on) => ({ inferMissing: on }));
     }
-    advanced.append(this.personal.defaults, this.personal.wording);
+    advanced.append(this.personal.defaults);
     this.status.setAttribute("role", "status");
     this.status.setAttribute("aria-live", "polite");
     this.root.append(this.status);
@@ -8994,6 +9017,131 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   background: color-mix(in srgb, var(--lpt-side-btn-bg) 10%, var(--lpt-side-inner) 90%);
   color: var(--lpt-side-text);
 }
+
+/* Pass 1b refinements: icon-only toolbar + '?', collapsible field groups, denser App Store, compact Browse buttons */
+.lpt-recovery-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 6px;
+}
+.lpt-toolbar-button {
+  justify-content: center;
+  min-height: 36px;
+  padding: 5px 6px;
+}
+.lpt-toolbar-icon {width: 22px; height: 22px;}
+.lpt-toolbar-label {display: none !important;}
+.lpt-toolbar-help {width: 26px; height: 26px; min-width: 26px; min-height: 26px;}
+.lpt-toolbar-help-box {margin: 6px 10px 2px;}
+
+/* Better App Store grid density: uses horizontal space evenly */
+.lpt-store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+  gap: 8px 4px;
+  padding: 2px 0 4px;
+}
+.lpt-store-icon {width: 48px; height: 48px;}
+.lpt-store-icon .lpt-app-image {width: 32px; height: 32px;}
+.lpt-store-button {top: 2px; right: 4px;}
+
+/* Collapsible multi-option field groups & flat single-option toggles */
+.lpt-side-group.is-collapsible {
+  padding: 0;
+  display: block;
+}
+.lpt-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 5px;
+  transition: background-color 110ms ease;
+}
+.lpt-group-summary:hover {background: var(--lpt-side-hover);}
+.lpt-group-summary::-webkit-details-marker {display: none;}
+.lpt-group-summary .lpt-side-legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  flex: 1;
+}
+.lpt-group-count {
+  font-family: var(--lpt-side-body-font);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-muted);
+}
+.lpt-group-summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--lpt-side-muted);
+  border-bottom: 1.5px solid var(--lpt-side-muted);
+  transform: rotate(-45deg);
+  transition: transform 130ms ease;
+}
+.lpt-side-group.is-collapsible[open] > .lpt-group-summary {
+  border-bottom: 1px solid var(--lpt-side-border);
+  border-radius: 5px 5px 0 0;
+}
+.lpt-side-group.is-collapsible[open] > .lpt-group-summary::after {
+  transform: rotate(45deg);
+  border-color: var(--lpt-side-btn-bg);
+}
+.lpt-group-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 9px 9px;
+}
+.lpt-side-singles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 4px;
+}
+.lpt-side-group.is-single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin: 4px 0 6px;
+}
+.lpt-wording {margin-top: 0;}
+
+/* Compact Browse button on CSS file uploads */
+.lpt-style-upload {gap: 5px; margin: 8px 0 4px; font-size: 12px;}
+.lpt-css-file {
+  min-height: 30px !important;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.lpt-css-file::file-selector-button {
+  min-height: 28px !important;
+  padding: 3px 10px;
+  margin-right: 8px;
+  border: 1.5px solid var(--lpt-side-outline);
+  border-radius: 4px;
+  background: var(--lpt-side-btn-bg);
+  color: var(--lpt-side-btn-text);
+  font-family: var(--lpt-side-pixel-font);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 1px 1px 0 var(--lpt-side-shadow);
+  cursor: pointer;
+}
 `;
 
 // src/helper-status.ts
@@ -9372,12 +9520,28 @@ function setup(ctx) {
       }
     });
   });
+  const toolbarHelpBox = document.createElement("p");
+  toolbarHelpBox.className = "lpt-help-popover lpt-toolbar-help-box";
+  toolbarHelpBox.textContent = "Phone: Open phone · Refresh: Re-read saved messages (no AI call) · Palette: Reset custom CSS";
+  toolbarHelpBox.hidden = true;
+  const toolbarHelpBtn = document.createElement("button");
+  toolbarHelpBtn.type = "button";
+  toolbarHelpBtn.className = "lpt-help-btn lpt-toolbar-help";
+  toolbarHelpBtn.textContent = "?";
+  toolbarHelpBtn.setAttribute("aria-label", "Help: Top toolbar icons");
+  toolbarHelpBtn.setAttribute("aria-expanded", "false");
+  toolbarHelpBtn.title = "What do these icons do?";
+  toolbarHelpBtn.addEventListener("click", () => {
+    const show = toolbarHelpBox.hidden;
+    toolbarHelpBox.hidden = !show;
+    toolbarHelpBtn.setAttribute("aria-expanded", String(show));
+  });
   recoveryActions.setAttribute("role", "toolbar");
   recoveryActions.setAttribute("aria-label", "Phone actions");
-  recoveryActions.append(open, refreshButton, resetButton);
+  recoveryActions.append(open, refreshButton, resetButton, toolbarHelpBtn);
   const results = document.createElement("div");
   results.className = "lpt-toolbar-results";
-  results.append(...statuses);
+  results.append(toolbarHelpBox, ...statuses);
   const scroll = document.createElement("div");
   scroll.className = "lpt-sidebar-scroll lpt-sidebar-style-boundary";
   scroll.append(help);
