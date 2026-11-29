@@ -13,7 +13,7 @@ export function validatePreset(value:unknown):PresetSettings {
  const required=["apps","enabled","notesPerSection","logLines","keepTrackers","keepTexts"],optional=["aiPlayerTexts","allowAIUserEdits"];
  if(!isRecord(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k))||optional.some(k=>Object.hasOwn(value,k)&&typeof value[k]!=="boolean"))throw Error("Invalid preset");
  const apps=value.apps,enabled=value.enabled;
- if(!isRecord(apps)||ALL_APPS.some(k=>typeof apps[k]!=="boolean")||!isRecord(enabled)||SWITCHES.some(k=>typeof enabled[k]!=="boolean"&&!(enabled[k]===undefined&&([...WEATHER_EXTRAS,"weather.temperature"] as readonly string[]).includes(k))))throw Error("Invalid preset");
+ if(!isRecord(apps)||ALL_APPS.some(k=>typeof apps[k]!=="boolean"&&!(k==="Calendar"&&apps[k]===undefined))||!isRecord(enabled)||SWITCHES.some(k=>typeof enabled[k]!=="boolean"&&!(enabled[k]===undefined&&([...WEATHER_EXTRAS,"weather.temperature","calendar"] as readonly string[]).includes(k))))throw Error("Invalid preset");
  const settings=presetSnapshot(readSettings(value));
  // Legacy profiles never recorded these permissions. Keep their previous apply behavior.
  for(const key of ["aiPlayerTexts","allowAIUserEdits"] as const)if(!Object.hasOwn(value,key))delete settings[key];

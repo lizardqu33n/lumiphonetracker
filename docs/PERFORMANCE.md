@@ -52,3 +52,12 @@ One run per size, 20 concurrent refreshes, identical story fixtures and Bun 1.4.
 At 1,000 messages, retained JS heap growth after collection was about 5.4 MiB versus 3.5 MiB. RSS sampling can miss short peaks and includes runtime allocator behavior; it is not a heap profile. The benchmark runs the extension store locally and does not exercise Lumiverse history RPC allocation or its main process. Reproduce with `bun scripts/benchmark-lightweight.ts src/phone-store.ts 1000`.
 
 The browser simulator uses exact canonical input strings instead of native Bun hashing; actual backend unit tests and the benchmark use native SHA-256. This adapter is confined to the isolated test host.
+
+
+## 0.22.0 closed-display checks
+
+The closed display keeps seven fixed descendant nodes and reuses existing embedded assets. It adds no polling, model calls, history fetches, per-message listeners or clock timers. Existing arrival notice timers are unchanged; closed arrivals no longer force the full phone width. Read receipts update the same shared counters used by Home badges. Counting no longer builds/sorts conversation lists, and Calendar/top-strip/external time share one Scene-clock reader. History fingerprints, revision barriers and authorization checks are unchanged.
+
+Local Edge test (`bun scripts/check-outer-screen.ts`): with 200 synthetic texts, 2,000 new snapshots plus 500 open/close cycles after warmup retained about 23 KB additional collected JS heap. DOM count stayed fixed at 1,030; the view kept 87 nodes. Disposal reduced heap below the warm baseline. Two hundred simulated failed Main AI generations caused no tracker backend requests.
+
+Failure-queue test (`bun scripts/benchmark-failures.ts`): 2,000 rejected refresh calls, four batches, five combined history reads including warmup; final queues/pending reads/pending refreshes all zero. Retained heap increased by about 77 KiB. The 1,000-message/20-concurrent-refresh store benchmark took 134 ms with one history read, observed RSS increase 38,322,176 bytes and retained heap increase 3,774,696 bytes. A single local run cannot identify a production leak or measure Lumiverse main-process memory. Keep content-free production counters for that investigation; do not replace correctness checks with a timer cache.

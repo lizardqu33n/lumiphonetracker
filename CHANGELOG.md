@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.0 - Staged, steps 1-4
+
+- Integrated the checked v4 sidebar and block-based prompt wording editor. Kept explicit setup connection selection and free input review.
+- Corrected Notes wording grouping so disabling Contacts cannot hide Notes instructions. Fixed outdated wording assertions and the contact test's row selection.
+- Kept admitted address/alias text tags during retention, cleared pending setup/personal requests on chat switches, excluded Calendar story data from default wording templates, and allowed distinct calls/transactions in one block.
+- Rebuilt all three runtime bundles from current source and included the new regression tests/browser checks in packaging.
+
+- Replaced heart glyphs with the supplied pink selected and purple unselected transparent 24px images, embedded unchanged. Expanded Notes sections now display the selected marker; empty states use unselected.
+
+- Linked current time/date/season reads through one Scene-value reader, including Weather, Calendar, top strip and closed display. Historical message/call/bank/event timestamps remain separate.
+- Made confirmed contact-book details the common lookup for contact views and continuity, with legacy embedded details as a fallback. Exact phone/email/name/explicit-alias matches link logs; ambiguous addresses/aliases never choose a person.
+- Combined in-scene contact status and confirmed details into one continuity record. People notes omit only exact facts already supplied by the linked contact, retaining distinct context and all saved note data. Main contact metadata stays compact.
+
+- Added a live 160-character composer guide without changing the existing hard limit or sending behavior.
+- Added Message sent only for a matching newly saved user-authored outgoing text. Drafting, AI-written player text, old history and chat switches do not falsely confirm.
+- Kept counter/sent feedback in one compact styleable row.
+- Added scoped 1-9 shortcuts and arrow/Enter Home navigation with CSS-styleable badges/focus and geometry-aware custom layouts. Typing/editing, closed-phone, Off-state and modified-key guards preserve normal controls.
+- Added optional Calendar: established events, story-time alarms, a due badge, compact pending continuity and manual edit/complete/delete controls. Starts off, keeps completed entries, caps at 30 and respects user edits, locks and Undo. Uses existing Notes artwork temporarily.
+- Calendar reads the established Scene clock without polling, device notifications, new host APIs or extra model requests.
+- Added a compact closed-phone display using existing artwork, established Scene time and personal new-text/missed-call counts. Keeps Open phone, keyboard/touch opening, protected Reset and documented floating-widget sizing/positioning.
+- Empty/off/no-chat values stay hidden. A repeated missed call counts once. Read receipts update the display without new history reads or paid requests. Closed arrivals use the compact counts rather than a full-width notice strip.
+- Replaced conversation construction/sorting during badge updates with one shared counting pass; reused one Scene clock reader for Calendar, top strip and closed display. Added no polling, listeners or timers for the display.
+- Added browser heap/DOM and backend failure-queue measurements. Local checks found no accumulating DOM or pending queues; real-server memory remains unverified.
+
+
 ## 0.21.2 - Settings profiles and everyday usability
 
 - Added Save changes for existing profiles, an Apply change summary, specific save feedback and clearer not-established text.

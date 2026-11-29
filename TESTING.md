@@ -1,3 +1,49 @@
+# 0.22.0 v4 fixes verification
+
+395 code tests pass. Type checking, current-source bundle reproducibility, extension validation and packaging pass. The supplied v4 archive had stale runtime bundles and one old wording assertion; all three bundles have been rebuilt and the test now checks the current rule. An added regression confirms Notes instructions survive Contacts being removed from custom wording.
+
+Seven focused Edge checks (`bun scripts/check-wording-blocks.ts`) cover Blocks/Full prompt editing, retained syntax/safety in Preview, the explicit setup connection picker, zero model calls during selection and input review, and no horizontal overflow in the narrow mock sidebar. Fourteen shared time/contact browser checks also pass. Existing code coverage verifies address/alias tag retention, Calendar-free default templates, named-contact projection, distinct same-name call/transaction lines and trusted user/chat protections.
+
+Real Lumiverse installation, real provider requests, concurrent real users and the actual mobile drawer remain unverified. The update stays at 0.22.0, with no GitHub push.
+
+# 0.22.0 heart artwork verification
+
+The supplied selected/unselected PNGs are embedded byte-for-byte in the existing marker variables. SHA-256 checks verify the original files and 24x24 dimensions. Code inspection of their alpha channels confirms transparent backgrounds (alpha 0-255); no background or resizing was added. Source images total 431 bytes (580 base64 characters).
+
+Eight local Edge checks verify selected hearts for expanded sections/notes, unselected hearts when collapsed, 24px pixel rendering, label spacing and mobile width. Desktop/mobile screenshots were reviewed. Empty-state decoration reuses the unselected heart; neutral/custom glyph overrides remain available. 389 code tests, type checking and release build/package checks pass. Real Lumiverse placement remains unverified. Version remains 0.22.0.
+
+# 0.22.0 shared-value/link verification
+
+388 code tests pass, including six focused shared-value tests. They cover canonical contact-book precedence over stale embedded copies, legacy fallback, one contact detail occurrence in combined continuity, compact Main metadata, app/field suppression, safe whole-fact People-note deduplication, retained note context/data, exact identity matching, ambiguous-address/alias rejection, historical timestamps and unchanged receipt input.
+
+`bun scripts/check-linked-data.ts` passes 14 local Edge checks: editing Scene time/date updates Weather, Calendar's current-story line, top strip and closed display; Time off hides only linked current time. A confirmed phone/email links texts, Calls and Email to the same contact while preserving 7 PM / Yesterday historical labels. Contact page, thread header and logs show the linked person. No styles or class names changed.
+
+Type checking, build reproducibility, extension checks and packaging pass. Existing saved data and shorthand syntax are unchanged. No real multi-user Lumiverse placement, real model behavior or long-running server memory was verified in this local pass. Version remains the unpublished 0.22.0.
+
+# 0.22.0 closed-display and memory verification
+
+382 code tests pass, including four new count tests: shared story with personal receipts, separate chats, explicit groups, outgoing-text exclusion, x3 missed calls counting once, app/field switches, Off/no-chat and unchanged saved state. Type checking and release build/package checks also pass.
+
+`bun scripts/check-outer-screen.ts` passes 24 local Edge browser checks. It verifies real Scene time, omitted empty counts, supplied embedded icons, Open phone name/description, compact 174x80 display, keyboard/touch opening, personal receipt clearing, chat switching, Off/no-chat, CSS customization, opaque external surface and protected Reset after hostile CSS. Desktop and 390x640 mobile captures were reviewed. The existing composer, keyboard and Calendar checks are run for regression after the shared badge/clock change.
+
+Memory: after warmup, 2,000 closed snapshots plus 500 open/close cycles with 200 synthetic saved texts changed collected browser JS heap from 6,279,096 to 6,302,372 bytes (about 23 KB); DOM count stayed 1,030, with 87 nodes in the tested view and seven descendants in the fixed external screen. Disposal lowered collected heap to 6,207,556 bytes. No node or observer host accumulation was found. Two hundred failed Main AI generation events caused no additional tracker backend requests in the browser mock.
+
+`bun scripts/benchmark-failures.ts` tested 2,000 failed backend refresh requests in four batches: queues, pending reads and pending refresh count all finished at zero, with 78,575 bytes of retained-heap increase after warmup. `bun scripts/benchmark-lightweight.ts src/phone-store.ts 1000` combined 20 refreshes into one history read: 134 ms, about 36.5 MiB observed RSS increase and 3.6 MiB retained heap. These synthetic observations include runtime allocation/GC behavior; they are not proof that a real multi-user Lumiverse server cannot leak or stall.
+
+Real server process memory, long-running multi-user traffic, real widget dragging/snap placement, mobile drawer and device keyboard remain unverified. No host APIs or permissions were added. Current version remains the unpublished 0.22.0; nothing has been pushed.
+
+# 0.22.0 Calendar verification
+
+378 code tests pass, including 12 focused Calendar tests (71 assertions). Type checking, build, built-file reproducibility, extension checks and packaging are run for this staged update.
+
+`bun test tests/calendar.test.ts` covers optional-app defaults and old settings/profile migration; shared events with per-user authorization and separate chats; remove/add retention and prompt suppression; valid-line acceptance and placeholder rejection; story-clock comparisons without guessing; saved-message incremental updates without history fetches; user versions, exact quotes, hard locks and Restore; completion retention; tombstones and Undo; the 30-entry cap and early-history insertion; source deletion/swipes, capacity released after regeneration/deletion, and protected syntax with custom wording.
+
+`bun scripts/check-calendar.ts` passes 19 local Edge browser checks. It covers Add/Edit/complete/delete, derived Home due badge, shared Scene clock, removed-app retention, chat switching, four field protections, opaque surfaces and narrow-width overflow/actions. Desktop and 390x640 mobile screenshots were reviewed. Calendar uses the unchanged Notes artwork temporarily; no new host APIs, permissions, background timers or model calls were introduced.
+
+The already-completed composer and keyboard regression browser checks passed (18 and 28 checks respectively).
+
+Real Lumiverse placement, concurrent actions by two real users, real model compliance with event syntax, the mobile drawer and device keyboard remain unverified. Multi-user/chat separation is tested with mocks. These are story-time reminders, so there are no device alarms or system notifications to verify. The existing short-height Messages placeholder limitation remains outside this step. Outer-screen mode is covered in the newer verification above. Current unpublished version remains 0.22.0.
+
 # 0.20.2 Calls verification
 
 336 code tests and type checking pass. Four focused browser checks verify an expanded card under 120px at default desktop sizing (measured 101.2px), expanded actions at least 44px by 44px, all four actions on one aligned row and the retained Home soft key. Desktop, 390x844 mobile and 390x480 short-viewport screenshots were reviewed using isolated story fixtures.
@@ -866,3 +912,17 @@ Tests cover both AI permissions on/off through profile persistence, per-user sep
 Profile tests cover in-place Save changes, read-only built-ins, per-user storage and a concrete Apply summary. Undo tests cover deleted notes, merged contacts, settings, editor-only availability and rejection after story changes. Auto-start tests cover Off defaults, personal storage, exclusion from profiles, future-chat activation and an explicit chat Off winning without clearing the preference; phone_format returns empty afterward. Browser checks cover profile update/summary, specific save feedback, Undo, retained app/contact/scroll on reopening, and the new checkbox. Undo backups contain changed manual metadata only, not story journals, and are capped at 256 KiB.
 
 Real Lumiverse mobile keyboard behavior, live multi-user auto-start races, actual creation timestamps and long-session Undo behavior remain unverified. New-chat initialization uses documented chats.get(..., userId) metadata; CHAT_CREATED is not documented in the current extension event list. Browser tests run a host simulator, not a real server.
+
+## 0.22.0 step 1: composer counter and saved-text confirmation
+
+Unit checks cover empty/160/161 counts, combining marks and emoji graphemes; no send on draft; exact saved-text matching; explicit groups; unknown/different player; wrong recipient; AI-authored player text; old history, edited messages and swipes; one confirmation per matching record; and reset on chat changes. Authorship is derived from the source role, never from tag attributes or a guessed frontend API. Only a last-history index and session-local draft tickets are needed in the UI; no journal is sent. Phone macro wording is unchanged.
+
+Focused browser checks cover counter updates/reset, the unchanged 3,000-character input limit, escaped draft/bubble handling, no Send call and no filing before saving, cancellation without a saved message, actual mock-saved user text, clearing old feedback on new input, chat switching and a 390×480 mobile-sized viewport. Desktop/mobile screenshots were inspected. The short-height empty-thread placeholder still clips as previously observed; the counter, input, emoji button and Add to draft remain inside the composer.
+
+Not verified in a real Lumiverse install: live composer/save event ordering, shared-server timing, actual mobile keyboards and device rendering. A mock saved-message confirmation is not a real host or provider test. Steps 2–4 have not been implemented or tested.
+
+## 0.22.0 step 2: number keys and D-pad
+
+Unit checks cover 1-9, unknown/modified/repeated/composing/prevented keys, grid geometry, clamped edges, incomplete rows, one/two/three/four-column layouts and visual reordering. The 28 focused browser checks cover optional apps, arrows/Enter, focus staying inside the phone, unchanged accessible names, input/form/reply/contenteditable exclusions, outside-page typing, closed/Off guards, app removal/renumbering, live badge/focus variables, hidden badges, two/four-column layouts, CSS order, mobile width and focus surviving a background snapshot. Styling screenshots were inspected. No new host APIs, backend hooks or permissions are used.
+
+Real Lumiverse shortcut conflicts, other extensions, mobile hardware keyboards and live host focus behavior remain unverified. Browser checks use an isolated host simulator. Alarm/Calendar and outer-screen work remain unimplemented.

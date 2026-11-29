@@ -28,7 +28,7 @@ test("repeat count validates independently, defaults to one, and survives legacy
 });
 test("one x3 record has one receipt; continuity includes count only for added Calls",()=>{
  const d=ready([row(0,block(call+" | x3"))]);const c=d.state.calls[0];expect(d.state.calls.length).toBe(1);expect(activityUnread(c,{[c.id]:activityReceipt(c)})).toBe(false);
- expect(formatMacro(d)).not.toContain("x1–x20");d.settings.apps.Calls=true;expect(formatMacro(d)).toContain("x1–x20");expect(formatMacro(d)).toContain("NEW calls");expect(renderMacro("phone_calls",d)).toContain("x3");
+ expect(formatMacro(d)).not.toContain("x2–x20");d.settings.apps.Calls=true;expect(formatMacro(d)).toContain("x2–x20");expect(formatMacro(d)).toContain("NEW established phone calls");expect(renderMacro("phone_calls",d)).toContain("x3");
 });
 test("Helper call verifies actual source+quote and stays there on repeat helper runs",()=>{
  const rows=[row(0,"Ada has three missed calls at 3 PM."),row(1,"The door opens.")];const d=emptyDocument("c");d.settings.apps.Calls=true;

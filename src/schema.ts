@@ -1,3 +1,4 @@
+import {validateCalendar} from "./calendar";
 import { WEATHER_DETAILS, temperatureParts, validateCondition, validWeatherText } from "./weather-fields";
 import { validateActivity, validateEmail } from "./activity";
 import { parseShorthand, usablePatch } from "./shorthand";
@@ -72,8 +73,9 @@ export function validateNote(raw: unknown, user = false): NotePatch {
 export function validateExpanded(input: unknown): Patch {
   input = normalizeStrings(input);
   if (!isRecord(input)) throw new Error("Invalid tracker");
-  keys(input, [...SCENE_KEYS, "weather", "condition", ...WEATHER_DETAILS,"calls","bank","transactions", "contacts", "locations", ...SECTIONS.filter(k => k !== "misc")]);
+  keys(input, [...SCENE_KEYS, "weather", "condition", ...WEATHER_DETAILS,"calls","bank","transactions","calendar", "contacts", "locations", ...SECTIONS.filter(k => k !== "misc")]);
   const patch = emptyPatch();
+  if(input.calendar!==undefined&&input.calendar!==null){if(!Array.isArray(input.calendar)||input.calendar.length>30)throw Error("Invalid calendar entries");patch.calendar=input.calendar.map(v=>validateCalendar(v));}
   for(const key of ["calls","bank","transactions"] as const)if(input[key]!==undefined&&input[key]!==null){if(!Array.isArray(input[key]))throw Error("Invalid entries");(patch as unknown as Record<string,unknown>)[key]=(input[key] as unknown[]).map(v=>validateActivity(key,v));}
   for (const key of SCENE_KEYS) if (input[key] !== undefined) patch.scene[key] = change(key, input[key]);
   if (input.weather !== undefined && input.condition !== undefined) throw Error("Conflicting weather conditions");
@@ -127,9 +129,9 @@ export function parseExpanded(body: string): Patch | null {
 function parseLines(body: string): { patch: Patch | null; invalidFields: string[]; issues: ParseIssue[] } {
   body = normalSpaces(body);
   if (body.length > 64000) return { patch: null, invalidFields: [], issues: [{ line: null, field: "block", reason: "block too large" }] };
-  if (/^\s*(?:loc|time|date|season|weather|condition|temperature|weather_description|weather_alert|present|c|p|people|items|rules|plots|done|call|bank|tx):/m.test(body)) return parseShorthand(decodeEntities(body), validateExpanded);
+  if (/^\s*(?:loc|time|date|season|weather|condition|temperature|weather_description|weather_alert|present|c|p|people|items|rules|plots|done|call|bank|tx|event|event_done):/m.test(body)) return parseShorthand(decodeEntities(body), validateExpanded);
   const groups = new Map<string, { value: string; line: number }[]>();
-  const allowed = [...SCENE_KEYS, "weather", "condition", ...WEATHER_DETAILS,"calls","bank","transactions", "contacts", "locations", ...SECTIONS.filter(k => k !== "misc")];
+  const allowed = [...SCENE_KEYS, "weather", "condition", ...WEATHER_DETAILS,"calls","bank","transactions","calendar", "contacts", "locations", ...SECTIONS.filter(k => k !== "misc")];
   const invalidFields = new Set<string>();
   const issues: ParseIssue[] = [];
   const lines = body.split("\n").map((s, i) => ({ text: s.trim(), number: i + 1 })).filter(s => s.text);

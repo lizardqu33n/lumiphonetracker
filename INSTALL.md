@@ -76,3 +76,55 @@ The phone and saved-tag tracking remain available, but remove phone macros from 
 In Advanced, **Always start tracker in new chats · All my chats** is a personal preference, Off by default. It applies when the tracker first accesses a chat created after you enabled it, using the host's chat creation time. It does not turn on older chats. A saved per-chat Off state always wins: turning off one chat stops phone macro output and saved-tag updates there, without clearing the preference for future chats. Existing shared-chat state is respected; everyone sees the same stored On/Off choice. Settings profiles do not include this preference.
 
 There is no documented extension CHAT_CREATED event in the current developer docs, so this uses documented chat reads rather than guessing an event API. Creation timestamps have one-second resolution in the inspected host. In the no-prompt-macros testing build, phone macros remain unavailable; literal instructions that you independently pasted into a preset remain under your control.
+
+## 0.22.0 step 1: reply counter
+
+Messages shows a live `0/160 characters` guide. Going over 160 adds “over target” but does not truncate or block your reply; the existing 3,000-character input limit remains. The count uses visible Unicode characters where supported. Typed emoji names such as `:smile:` count as the characters you typed.
+
+Add to draft still never sends. “Message sent” appears only when a matching new user-authored outgoing text is saved in the same chat. It confirms the saved story message, not delivery to a real device or completion of the AI's reply. Editing the draft's text in Lumiverse may prevent the match; the saved text still appears in Messages normally. Changing chats, turning off tracking, or an unavailable player identity clears/prevents pending confirmation.
+
+Number-key navigation, Alarm/Calendar and the outer screen remain future steps, with a pause for testing between each.
+
+## 0.22.0 step 2: keyboard menu
+
+Open and focus the phone. Keys **1-9** open added apps in the order indicated by their number badges, including from other app screens while you are not editing. Removing an app in App Store renumbers the remaining apps. **Arrow keys** move focus through Home; **Enter** opens the focused app. Edges do not wrap. Tab and mouse/touch controls keep working.
+
+Shortcuts do not run while the phone is closed, tracking is Off, an edit form is open, or you type in a reply, input, select, editable text or emoji picker. Modified keys and IME composition are left alone. Keyboard handling never watches the whole Lumiverse page.
+
+Custom CSS can change badge colors, font, size, shape, visibility and focus styling. Arrows follow custom grid layouts. See STYLING.md for variables and examples. Alarm/Calendar and the outer screen are not started yet.
+
+
+## Calendar and story-time alarms (0.22.0)
+
+Add **Calendar** from the sidebar App Store. It starts off in new and existing chats, and uses the existing Notes artwork for now. Removing it hides the app and its prompt output; adding it again restores its events.
+
+Calendar lists established plans with an optional story date/day, time and alarm. Use Add event, Edit, Mark done/Mark pending or Delete. Completed entries remain until deleted and count toward the 30-entry limit. A full list drops new AI entries and keeps old ones. Locks, Restore my version and Undo work as in the other apps. Events are shared chat data.
+
+An alarm follows the same Scene date/time as the top strip. Its Home badge counts events due in the story, not unread messages. Opening Calendar does not clear it: complete, edit or delete the event. No device-time alarms, background polling or system notifications are created. Alarms need both a date/day and a time. Explicit AM/PM or 24-hour times can be compared on the same stated day; matching time labels and valid ISO dates are also supported. Ambiguous values wait for clearer story time. Scene switches still control which clock values are available.
+
+Keep `{{phone_format}}` as before. While Calendar is added and tracked, it gains compact event syntax and up to five pending events for continuity. No second AI is used. With all ten apps added, only the first nine have number shortcuts; Calendar still opens by click/tap or arrow keys and Enter.
+
+
+## Closed-phone display (0.22.0)
+
+Close the phone to see a small external display beside the existing phone artwork. It shows established Scene time, an envelope with your new-message count, and missed calls you have not read. A call recorded as x3 is one unread notice. Reading a conversation or opening Calls clears your corresponding count; other users keep their own counts.
+
+Time follows the Scene Time switch and appears only when established. Removing Messages/Calls or switching their tracking off hides the corresponding count. Turning tracking off for the chat hides all external story information; no chat shows no story information. When there is nothing to show, the original compact launcher remains. Closed arrival notices use these counts instead of expanding a full phone-width strip.
+
+Click/tap the display, or focus it and press Enter/Space, to open the phone as before. It has the same Open phone accessible label and uses the existing documented floating widget, including host dragging where supported. The protected sidebar toolbar and Reset are unchanged. Appearance CSS can style the external display; see STYLING.md. It does not use a device clock, polling, additional history fetches, new permissions or model calls.
+
+
+## Linked story information (0.22.0)
+
+Edit current Time, Date or Season in Scene. Weather, Calendar's current-story line, the top strip and closed display read those same saved fields, subject to their switches. A text's sent time, a past call time, a bank balance's as-of time and an appointment's scheduled time remain their own historical facts. Changing the current time never rewrites them.
+
+Contacts use the confirmed contact book for phone/email, relationship and custom details. Calls, texts and emails match that contact by exact phone/email or full name, with explicit saved aliases supported. Duplicate addresses or aliases do not choose a contact, and first names are not guessed. Legacy embedded contact details still have a read fallback.
+
+`{{phone_format}}` stays the preset line. In-scene contact status and confirmed details are now combined into one record instead of repeating the same person in separate status and detail lines. Main contacts do not send a full character card. A People note can omit an exact repeated fact from AI continuity while keeping its distinct context; the saved note and phone display stay intact. Separate macros still expand independently: use the all-in-one macro once, or the documented split pair, to avoid deliberately repeating sections in a preset.
+
+
+## Prompt wording editor (0.22.0 v4)
+
+In Advanced, open Prompt wording. **Blocks** groups editable prose by app; **Full prompt** shows the whole wording. Copy Default, name the copy, edit a block, then save. Both views edit the same wording. Preview shows the final generated text with protected syntax and safety rules. Existing 4,000-character total and ten-custom-wording limits still apply. Off app sections are not sent.
+
+Setup still uses the saved connection you explicitly choose in its section. Selecting a connection and Review input are free; only Run setup makes the model request. Notes wording stays available when Contacts is removed.

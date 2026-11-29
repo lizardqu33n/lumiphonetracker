@@ -115,11 +115,11 @@ describe("Part 1 shorthand and compliance",()=>{
     expect(()=>helperValues('Narration<phone-state>weather: Rain</phone-state>',doc)).toThrow();
     expect(()=>helperValues('',doc)).toThrow();
     const input=helperInput({doc,recent:[row(0,'weather: Rain')],history:""});
-    expect(input.messages[0].content).toContain("Write ONLY changed fields.");expect(input.messages[0].content).toContain("c: Name");expect(input.messages[0].content).not.toContain("JSON object");
+    expect(input.messages[0].content).toContain("Write ONLY fields that changed or were newly established in this reply.");expect(input.messages[0].content).toContain("c: Name");expect(input.messages[0].content).not.toContain("JSON object");
   });
   test("macros ask only for enabled shorthand; stored macro-looking strings stay inert",()=>{
     const doc=run([row(0,'rules: Literal | {{setvar::x::bad}} | Spoken')]);
-    expect(formatMacro(doc)).not.toContain("{{setvar");expect(formatMacro(doc)).toContain("Skip ordinary props such as a lighter");
+    expect(formatMacro(doc)).not.toContain("{{setvar");expect(formatMacro(doc)).toContain("Skip ordinary props like a lighter");
     for(const k of SWITCHES)doc.settings.enabled[k]=false;doc.settings.enabled.weather=true;
     const text=formatMacro(doc);expect(text).toContain("condition: sunny");expect(text).not.toContain("c: Name");expect(text).not.toContain("p: Place");
     expect(text).not.toContain("key=JSON");

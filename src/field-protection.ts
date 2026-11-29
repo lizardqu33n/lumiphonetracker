@@ -1,11 +1,11 @@
 import { WEATHER_KEYS, alertEndedIn, statedTemperature, displayCondition, type WeatherDetail } from "./weather-fields";
 import {CONTACT_KEYS,SCENE_KEYS,SECTIONS,normalize,type Document,type State,type ManualEdit,type Origin} from "./model";
 import {isRecord} from "./shared";
-export interface FieldRef {target:"scene"|"weather"|"contact"|"location"|"note"|"bank";name?:string;section?:string;field:string}
+export interface FieldRef {target:"scene"|"weather"|"contact"|"location"|"note"|"bank"|"calendar";name?:string;section?:string;field:string}
 export const fieldKey=(r:FieldRef)=>JSON.stringify([r.target,normalize(r.name??""),r.section??"",r.field]);
 export function readFieldRef(v:unknown):FieldRef {
  if(!isRecord(v)||typeof v.target!=="string"||typeof v.field!=="string"||v.name!==undefined&&(typeof v.name!=="string"||!v.name.trim()||v.name.length>100))throw Error("Invalid field");
- const allowed:Record<string,readonly string[]>={scene:SCENE_KEYS,weather:WEATHER_KEYS,contact:CONTACT_KEYS,location:["description","relation"],note:["detail","context","resolved"],bank:["balance","time"]};
+ const allowed:Record<string,readonly string[]>={scene:SCENE_KEYS,weather:WEATHER_KEYS,contact:CONTACT_KEYS,location:["description","relation"],note:["detail","context","resolved"],bank:["balance","time"],calendar:["date","time","alarm","completed"]};
  if(!allowed[v.target]?.includes(v.field)||!["scene","weather"].includes(v.target)&&!v.name||v.target==="note"&&!(SECTIONS as readonly unknown[]).includes(v.section))throw Error("Invalid field");
  return {target:v.target as FieldRef["target"],field:v.field,...(typeof v.name==="string"?{name:v.name}:{}),...(v.target==="note"?{section:String(v.section)}:{})};
 }
@@ -13,7 +13,7 @@ export function fieldValue(s:State,r:FieldRef):unknown {
  if(r.target==="scene")return s.scene[r.field as keyof State["scene"]]?.value;
  if(r.target==="weather")return r.field==="weather"?s.weather?.value:s.weatherDetails?.[r.field as WeatherDetail]?.value;
  if(r.target==="contact")return s.contacts.find(c=>normalize(c.name)===normalize(r.name!))?.fields[r.field as typeof CONTACT_KEYS[number]]?.value;
- const list=r.target==="note"?s.notes[r.section as typeof SECTIONS[number]]:r.target==="location"?s.locations:s.bank;
+ const list=r.target==="note"?s.notes[r.section as typeof SECTIONS[number]]:r.target==="location"?s.locations:r.target==="calendar"?s.calendar:s.bank;
  return (list.find(v=>normalize(v.name)===normalize(r.name!)) as unknown as Record<string,unknown>|undefined)?.[r.field];
 }
 export function captureUserVersion(s:State,e:ManualEdit):void {
@@ -44,7 +44,7 @@ export function fieldAllows(doc:Document,r:FieldRef,value:unknown,at:Origin,pros
  const admission=editAdmission(r,value,at,evidence);
  if((!doc.settings.allowAIUserEdits&&!doc.userEditAdmissions?.includes(admission))||inferred||at.index<=previous.at.index||!evidence||evidence.trim().length<3||!prose.replaceAll("\u2800"," ").includes(evidence.replaceAll("\u2800"," ")))return false;
  const terms=values(value),old=values(fieldValue(doc.state,r));const added=terms.filter(v=>!old.map(normalize).includes(normalize(v)));const changed=added.length?added:old.filter(v=>!terms.map(normalize).includes(normalize(v)));
- const accepted=r.target==="weather"&&r.field==="weather_alert"&&value==="ended"?alertEndedIn(evidence):
+ const accepted=r.target==="calendar"&&r.field==="alarm"?/alarm|remind/i.test(evidence):r.target==="calendar"&&r.field==="completed"?/complet|finish|done|cancel|happen|held|reopen|pending/i.test(evidence):r.target==="weather"&&r.field==="weather_alert"&&value==="ended"?alertEndedIn(evidence):
  r.target==="weather"&&r.field==="temperature"&&typeof value==="string"?statedTemperature(value,evidence):
  r.target==="weather"&&r.field==="weather"&&typeof value==="string"&&value.startsWith("other | ")?normalize(evidence).includes(normalize(displayCondition(value).label)):
  typeof value==="boolean"?/resolved|completed|fulfilled|done|reopened|pending/i.test(evidence):!!changed.length&&changed.every(v=>normalize(evidence).includes(normalize(v.includes("\u0001")?v.slice(v.indexOf("\u0001")+1):v)));
@@ -56,8 +56,8 @@ export function restoreEdit(doc:Document,r:FieldRef,useCurrent=false):Partial<Ma
  const value=own.value;
  if(r.target==="scene"||r.target==="weather")return {target:r.target,field:r.field,value};
  if(r.target==="contact")return {target:"contact",name:r.name,value:{[r.field]:value},editedFields:[r.field]};
- const current=r.target==="location"?doc.state.locations.find(x=>normalize(x.name)===normalize(r.name!)):r.target==="note"?doc.state.notes[r.section as typeof SECTIONS[number]].find(x=>normalize(x.name)===normalize(r.name!)):doc.state.bank.find(x=>normalize(x.name)===normalize(r.name!));
+ const current=r.target==="location"?doc.state.locations.find(x=>normalize(x.name)===normalize(r.name!)):r.target==="note"?doc.state.notes[r.section as typeof SECTIONS[number]].find(x=>normalize(x.name)===normalize(r.name!)):r.target==="calendar"?doc.state.calendar.find(x=>normalize(x.name)===normalize(r.name!)):doc.state.bank.find(x=>normalize(x.name)===normalize(r.name!));
  if(!current)throw Error("This entry is no longer available.");
- const base=r.target==="location"?{description:(current as any).description,relation:(current as any).relation}:r.target==="note"?{detail:(current as any).detail,context:(current as any).context,resolved:(current as any).resolved,sendToAI:(current as any).sendToAI}:{name:current.name,balance:(current as any).balance,...((current as any).time?{time:(current as any).time}:{})};
+ const base=r.target==="calendar"?{date:(current as any).date,time:(current as any).time,alarm:(current as any).alarm,completed:(current as any).completed}:r.target==="location"?{description:(current as any).description,relation:(current as any).relation}:r.target==="note"?{detail:(current as any).detail,context:(current as any).context,resolved:(current as any).resolved,sendToAI:(current as any).sendToAI}:{name:current.name,balance:(current as any).balance,...((current as any).time?{time:(current as any).time}:{})};
  return {target:r.target,name:r.target==="bank"?(current as any).id:r.name,...(r.target==="note"?{section:r.section as typeof SECTIONS[number]}:{}),value:{...base,[r.field]:value},editedFields:[r.field]};
 }

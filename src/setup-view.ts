@@ -34,10 +34,9 @@ export class SetupView {
   this.root.replaceChildren();if(!this.doc){this.root.append(el("p","lpt-setup-hint","Open a chat to use setup."));return;}
   if(!this.plan){
    this.root.append(el("p","lpt-setup-question","What do you want to add?"));
-   for(const group of SETUP_GROUPS){const fields=el("fieldset","lpt-side-group lpt-setup-fields");fields.append(el("legend","lpt-side-legend",group.app));
-    const actions=el("div","lpt-setup-group-actions");
-    for(const [label,on] of [["Select all",true],["Clear all",false]] as const){const button=this.button(actions,label,()=>this.setGroup(group.fields,on));button.setAttribute("aria-label",`${label} ${group.app} fields`);button.disabled=this.busy||this.loadingChoices||!this.doc.settings.apps[group.app];}
-    fields.append(actions);
+   for(const group of SETUP_GROUPS){const fields=el("fieldset","lpt-side-group lpt-setup-fields");const head=el("div","lpt-setup-group-head");head.append(el("legend","lpt-side-legend",group.app));
+    if(group.fields.length>1){const actions=el("div","lpt-setup-group-actions");for(const [label,on] of [["Select all",true],["Clear all",false]] as const){const button=this.button(actions,label,()=>this.setGroup(group.fields,on),"lpt-setup-link");button.setAttribute("aria-label",`${label} ${group.app} fields`);button.disabled=this.busy||this.loadingChoices||!this.doc.settings.apps[group.app];}head.append(actions);}
+    fields.append(head);
     for(const [field,title] of group.fields){const label=el("label","lpt-toggle-chip lpt-setup-choice"),input=el("input","lpt-side-checkbox lpt-setup-checkbox");input.type="checkbox";input.setAttribute("role","switch");input.dataset.field=field;input.checked=this.chosen.has(field)&&!!this.doc.settings.apps[group.app];input.disabled=this.busy||this.loadingChoices||!this.doc.settings.apps[group.app];input.setAttribute("aria-label",title);input.addEventListener("change",()=>{if(!input.isConnected||this.busy)return;if(input.checked)this.chosen.add(field);else this.chosen.delete(field);this.persistChoices();});label.append(input,el("span","lpt-setup-choice-label",title));fields.append(label);}
     if(!this.doc.settings.apps[group.app])fields.append(el("small","lpt-setup-hint","Add this app in the App Store first."));this.root.append(fields);
    }

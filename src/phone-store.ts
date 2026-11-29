@@ -1,3 +1,4 @@
+import {validateCalendar} from "./calendar";
 import {makeUndo,readUndo,restoreUndo,changeLabel} from "./manual-undo";
 import {Buffer} from "node:buffer";
 import {fingerprint,jsonBytes,type PerformanceSample} from "./performance";
@@ -44,6 +45,7 @@ export function readDocument(raw: string, chatId: string): Document {
   if(value.trackingEnabled!==undefined){if(typeof value.trackingEnabled!=="boolean")throw Error("Invalid tracking state");doc.trackingEnabled=value.trackingEnabled;}
   if (value.rejected !== undefined && (!Array.isArray(value.rejected) || value.rejected.some(x => typeof x !== "string"))) throw new Error("Invalid rejection data");
   if(value.contactInfo!==undefined){if(!isRecord(value.contactInfo))throw Error("Invalid contact details");doc.contactInfo=Object.create(null);for(const [key,raw]of Object.entries(value.contactInfo)){if(!isRecord(raw)||typeof raw.name!=="string"||normalize(raw.name)!==key)throw Error("Invalid contact details");doc.contactInfo![key]=readContactInfo(raw,raw.name);}}
+  if(value.calendarAdmissions!==undefined){if(!Array.isArray(value.calendarAdmissions)||value.calendarAdmissions.length>30||value.calendarAdmissions.some(v=>typeof v!=="string"))throw Error("Invalid calendar admissions");doc.calendarAdmissions=value.calendarAdmissions;}
   doc.rejected = value.rejected as string[] ?? [];
   for (const key of ["notices", "inferences"] as const) {
     if (value[key] !== undefined && (!Array.isArray(value[key]) || (value[key] as unknown[]).some(x => typeof x !== "string"))) throw new Error("Invalid saved metadata");
@@ -73,7 +75,7 @@ export function readDocument(raw: string, chatId: string): Document {
       !Array.isArray(entry.patch.contacts) || !isRecord(entry.patch.notes) || !Array.isArray(entry.texts) ||
       typeof entry.prose !== "string" || !["user", "assistant"].includes(String(entry.role))) throw new Error("Invalid saved source");
     const rawPatch = { ...entry.patch.scene, ...(isRecord(entry.patch.weatherDetails)?entry.patch.weatherDetails:{}), ...(entry.patch.weather ? { weather: entry.patch.weather } : {}),
-      calls:entry.patch.calls,bank:entry.patch.bank,transactions:entry.patch.transactions,
+      calendar:entry.patch.calendar,calls:entry.patch.calls,bank:entry.patch.bank,transactions:entry.patch.transactions,
       contacts: entry.patch.contacts.map(c => {
         if (!isRecord(c) || !isRecord(c.fields)) throw new Error("Invalid saved contact");
         return { name: c.name, ...c.fields };
@@ -109,7 +111,7 @@ export function readDocument(raw: string, chatId: string): Document {
 export function validateEdit(value: unknown): ManualEdit {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id ||
     !(value.after === null || typeof value.after === "string") || !Number.isInteger(value.index) || (value.index as number) < -1 ||
-    !["scene", "weather", "contact", "location", "note","call","email","bank","transaction"].includes(String(value.target)) ||
+    !["scene", "weather", "contact", "location", "note","call","email","bank","transaction","calendar"].includes(String(value.target)) ||
     (value.remove !== undefined && typeof value.remove !== "boolean")||(value.playerWritingAllowed!==undefined&&typeof value.playerWritingAllowed!=="boolean")||(value.playerAtEdit!==undefined&&typeof value.playerAtEdit!=="boolean")) throw new Error("Invalid edit");
   if(value.source!==undefined&&!["setup","merge","lock"].includes(String(value.source)))throw Error("Invalid edit source");if(value.editedFields!==undefined&&(!Array.isArray(value.editedFields)||value.editedFields.some(f=>typeof f!=="string")))throw Error("Invalid edited fields");
   const edit = value as unknown as ManualEdit;
@@ -336,6 +338,7 @@ export class PhoneStore {
       }
       if(isRecord(update.edit)&&update.edit.target==="contact"&&typeof update.edit.name==="string"&&doc.portraits){const key=portraitKey(update.edit.name);if(update.edit.remove)delete doc.portraits[key];else if(typeof update.edit.rename==="string"&&portraitKey(update.edit.rename)!==key&&doc.portraits[key]){doc.portraits[portraitKey(update.edit.rename)]=doc.portraits[key];delete doc.portraits[key];}}
       doc = replay(doc, rows, doc.playerNames);
+      projectContacts(doc, await this.io.names?.(chatId, userId) ?? []);
       doc.revision = saved.revision + 1;
       doc.manualUndo=makeUndo(saved,doc,userId,this.fingerprint(rows),changeLabel(update),v=>this.fingerprint(v));
       await this.io.write(chatId, JSON.stringify(doc));this.replayCache=undefined; return doc;
@@ -431,8 +434,10 @@ function materialized(raw:string,chatId:string):Document|null {
  const s=value.state;if(!isRecord(s)||!isRecord(s.scene)||!isRecord(s.notes)||!["contacts","locations","messages","calls","emails","bank","transactions","notices"].every(k=>Array.isArray(s[k]))||!SECTIONS.every(k=>Array.isArray((s.notes as Record<string,unknown>)[k])))throw Error("Invalid saved state");
  const origin=(v:unknown)=>isRecord(v)&&typeof v.id==="string"&&Number.isInteger(v.index)&&typeof v.variant==="string";
  const cell=(v:unknown)=>isRecord(v)&&origin(v.at)&&["ai","user"].includes(String(v.by))&&typeof v.inferred==="boolean";
- if(Object.values(s.scene).some(v=>!cell(v))||s.weather!==undefined&&!cell(s.weather)||(s.contacts as unknown[]).some((c:unknown)=>!isRecord(c)||typeof c.name!=="string"||typeof c.player!=="boolean"||!isRecord(c.fields)||Object.values(c.fields).some(v=>!cell(v)))||(s.messages as unknown[]).some((m:unknown)=>!isRecord(m)||typeof m.id!=="string"||typeof m.from!=="string"||typeof m.text!=="string"||!["incoming","outgoing"].includes(String(m.direction))||!origin(m.at)))throw Error("Invalid saved state");
+ if(Object.values(s.scene).some(v=>!cell(v))||s.weather!==undefined&&!cell(s.weather)||(s.contacts as unknown[]).some((c:unknown)=>!isRecord(c)||typeof c.name!=="string"||typeof c.player!=="boolean"||!isRecord(c.fields)||Object.values(c.fields).some(v=>!cell(v)))||(s.messages as unknown[]).some((m:unknown)=>!isRecord(m)||typeof m.id!=="string"||typeof m.from!=="string"||typeof m.text!=="string"||m.authoredByUser!==undefined&&typeof m.authoredByUser!=="boolean"||!["incoming","outgoing"].includes(String(m.direction))||!origin(m.at)))throw Error("Invalid saved state");
  if(!Array.isArray(value.playerNames)||value.playerNames.some(v=>typeof v!=="string")||value.currentPlayer!==undefined&&typeof value.currentPlayer!=="string")throw Error("Invalid player identity");
  doc.playerNames=value.playerNames as string[];doc.currentPlayer=value.currentPlayer as string|undefined;
- doc.state=s as unknown as Document["state"];return doc;
+ if(s.calendar!==undefined&&(!Array.isArray(s.calendar)||s.calendar.length>30))throw Error("Invalid calendar state");
+ const calendar=Array.isArray(s.calendar)?s.calendar.map(v=>{if(!isRecord(v)||!origin(v.at)||!["ai","user"].includes(String(v.by))||typeof v.updated!=="boolean")throw Error("Invalid calendar state");const fields=validateCalendar({name:v.name,date:v.date,time:v.time,alarm:v.alarm,completed:v.completed},true);return {...fields,at:v.at,by:v.by,updated:v.updated};}):[];
+ doc.state={...s,calendar} as unknown as Document["state"];return doc;
 }

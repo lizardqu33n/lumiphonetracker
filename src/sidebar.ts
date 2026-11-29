@@ -187,8 +187,8 @@ export class Sidebar {
                 group.append(node("legend", "lpt-side-legend", app));
                 for (const key of APP_FIELDS[app]) {
                     const field = key.split(".").at(-1)!;
-                    const titles: Record<string, string> = { location: "Location", time: "Time", date: "Date", present: "Who is present", roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts", people: "People", items: "Key items", rules: "Rules", plots: "Plots", misc: "Misc", locations: "Locations", weather: "Condition", temperature:"Temperature", description:"Description", alert:"Alerts", season:"Season", messages: "Messages",calls:"Calls",email:"Email",balance:"Balance",transactions:"Transactions" };
-                    const hints: Record<string, string> = { location: "Exact place and wider area.", time: "Established story time.", date: "Established story date.", present: "Everyone present, by name.", roles: "Known roles and affiliations.", physical: "Observable physical condition.", mood: "Established mood, NPCs only.", position: "Known facing and relative position.", attire: "Worn and recently removed items.", thoughts: "Short private thoughts, NPCs only.", people: "People with a reason to return.", items: "Only items with a specific story function.", rules: "Stated principles or restrictions.", plots: "Promises, meetings and pending events.", misc: "Your own notes; you choose what the AI sees.", locations: "Meaningful places and known details.", weather: "Only weather established in the story.", messages: "Texts actually sent in the story.",calls:"Calls established in the story.",email:"Emails actually sent in the story.",balance:"Only the last stated balance; never calculated.",transactions:"Only stated transactions; never adjusts a balance." };
+                    const titles: Record<string, string> = { location: "Location", time: "Time", date: "Date", present: "Who is present", roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts", people: "People", items: "Key items", rules: "Rules", plots: "Plots", misc: "Misc", locations: "Locations", weather: "Condition", temperature:"Temperature", description:"Description", alert:"Alerts", season:"Season", messages: "Messages",calls:"Calls",email:"Email",balance:"Balance",transactions:"Transactions",calendar:"Events and alarms" };
+                    const hints: Record<string, string> = { location: "Exact place and wider area.", time: "Established story time.", date: "Established story date.", present: "Everyone present, by name.", roles: "Known roles and affiliations.", physical: "Observable physical condition.", mood: "Established mood, NPCs only.", position: "Known facing and relative position.", attire: "Worn and recently removed items.", thoughts: "Short private thoughts, NPCs only.", people: "People with a reason to return.", items: "Only items with a specific story function.", rules: "Stated principles or restrictions.", plots: "Promises, meetings and pending events.", misc: "Your own notes; you choose what the AI sees.", locations: "Meaningful places and known details.", weather: "Only weather established in the story.", messages: "Texts actually sent in the story.",calls:"Calls established in the story.",email:"Emails actually sent in the story.",balance:"Only the last stated balance; never calculated.",transactions:"Only stated transactions; never adjusts a balance.",calendar:"Established events and story-time alarms; no device clock." };
                     this.toggle(group, key, key==="weather.time"?"Time from Scene":key==="weather.date"?"Date from Scene":titles[field], hints[field]??"Show this field when the story establishes it.", this.doc.settings.enabled[key], on => ({ enabled: { [key]: on } }),true);
                 }
                 if(app==="Weather") {
@@ -199,7 +199,8 @@ export class Sidebar {
                     select.disabled=this.saving;
                     select.setAttribute("aria-label","Temperature unit");
                     select.addEventListener("change",()=>{if(origin===this.epoch&&select.isConnected)void this.save({weatherUnit:select.value});});
-                    label.append(select,node("small","lpt-side-help","Changes the label only. The number stays the same."));
+                    label.title="Changes the label only. The number stays the same.";
+                    label.append(select);
                     group.append(label);
                 }
                 track.append(group);
@@ -217,10 +218,10 @@ export class Sidebar {
             const numbers=node("div","lpt-side-numbers");advanced.append(numbers);
             this.number(numbers, "notesPerSection", "Notes per section", "Existing notes stay when you lower the limit.", 3, 30);
             this.number(numbers, "logLines", "Log lines sent to the AI", "The phone still shows all notes.", 1);
-            this.number(numbers, "keepTrackers", "Keep tracker blocks in the last N messages", "0 uses continuity summaries only.", 0);
-            this.number(numbers, "keepTexts", "Recent messages to keep texts from", "Older text tags stay out of prompt history.", 1);
-            this.toggle(advanced, "aiPlayerTexts", "Let the AI write texts, calls and emails for my character", "Off by default. Your own established messages and calls still count.", this.doc.settings.aiPlayerTexts, on => ({ aiPlayerTexts: on }));
-            this.toggle(advanced,"allowAIUserEdits","Let the AI change fields I edited","Off by default. When on, new quoted story facts may replace your edits. Locked fields stay protected. Restore my version keeps your last edit available.",this.doc.settings.allowAIUserEdits,on=>({allowAIUserEdits:on}));
+            this.number(numbers, "keepTrackers", "Keep tracker blocks", "Keep tracker blocks in the last N messages. 0 uses continuity summaries only.", 0);
+            this.number(numbers, "keepTexts", "Keep recent texts", "Recent messages to keep texts from. Older text tags stay out of prompt history.", 1);
+            this.toggle(advanced, "aiPlayerTexts", "Let the AI write texts, calls and emails for my character", "Off by default. Your own messages and calls still count.", this.doc.settings.aiPlayerTexts, on => ({ aiPlayerTexts: on }));
+            this.toggle(advanced,"allowAIUserEdits","Let the AI change fields I edited","Off by default. Quoted story facts may update unlocked edits.",this.doc.settings.allowAIUserEdits,on=>({allowAIUserEdits:on}));
             if(this.doc.settings.allowAIUserEdits)advanced.append(node("p","lpt-side-help lpt-edit-warning","Warning: AI updates can replace your edited fields. Use a field lock to keep a value fixed."));
             this.toggle(advanced, "inferMissing", "Let the AI fill in missing details", "Off by default. New inferred contact values are marked.", this.doc.settings.inferMissing, on => ({ inferMissing: on }));
         }

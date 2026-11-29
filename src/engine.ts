@@ -1,3 +1,4 @@
+import {applyCalendar,calendarEdit} from "./calendar";
 import { WEATHER_DETAILS, WEATHER_KEYS, WEATHER_ALERT_ENDED, alertEndedIn, statedTemperature, type WeatherDetail } from "./weather-fields";
 import {canonicalContact,projectMerges} from "./contact-merge";
 import {captureUserVersion,fieldAllows} from "./field-protection";
@@ -101,6 +102,17 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
   for(const entry of incremental?[]:document.helperEntries??[])if(entry.sources.every(sourceMatches))for(const c of validateExpanded(entry.values).calls??[])if(!c.source||helperCallSource(c,sorted))callCandidates.add(callId(c.source??entry.at.id,c));
   for(const edit of next.edits)if(edit.target==="call"&&!edit.name&&!edit.remove)callCandidates.add(edit.id);
   const deletedCalls=new Set(next.edits.filter(e=>e.target==="call"&&e.remove).map(e=>e.name??e.id));
+  const eventCandidates=new Set<string>();
+  for(const p of parsedRows.values())for(const e of p.patch?.calendar??[])eventCandidates.add(normalize(e.name));
+  for(const old of incremental?[]:document.accepted){
+    const row=rowsById.get(old.at.id),parsed=parsedRows.get(old.at.id);
+    // Reserve old capacity only for rejected fields on the same selected swipe.
+    // Deleted or regenerated sources must release their slots.
+    if(!row||old.at.variant!==JSON.stringify([row.swipe_id,row.swipe_dates?.[row.swipe_id]??null])||!parsed)continue;
+    for(const e of old.patch.calendar??[])if(parsed.patch===null||parsed.invalidFields.includes("calendar")||parsed.invalidFields.includes(`calendar:${normalize(e.name)}`))eventCandidates.add(normalize(e.name));
+  }
+  for(const e of next.edits)if(e.target==="calendar"&&!e.remove)eventCandidates.add(normalize(e.rename??e.name??""));
+  const reservedCalendar=new Set((document.calendarAdmissions??(document.state.calendar??[]).map(e=>normalize(e.name))).filter(k=>eventCandidates.has(k)));
   const reservedCalls=new Set((document.callAdmissions??document.state.calls.map(c=>c.id)).map(id=>callAliases.get(id)??id).filter(id=>(!!incremental||callCandidates.has(id))&&!deletedCalls.has(id)));
   const editsByIndex = new Map<number, ManualEdit[]>();
   for (const edit of next.edits) {
@@ -119,7 +131,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
       const previouslyPlayer=document.playerNames.some(n=>[edit.name,edit.rename].some(name=>typeof name==="string"&&normalize(name)===normalize(n)));
       if(edit.target==="contact"&&edit.playerAtEdit===undefined&&nowPlayer&&!previouslyPlayer)edit.playerAtEdit=false;
       const replayEdit=edit.target==="contact"&&edit.playerAtEdit===false&&isRecord(edit.value)&&nowPlayer?{...edit,value:Object.fromEntries(Object.entries(edit.value).filter(([key])=>["physical","position","attire"].includes(key)))}:edit;
-      const mapped={...replayEdit,index,...(replayEdit.name?{name:canonicalContact(next,replayEdit.name,index)}:{})};applyManual(state,mapped,players,tombstones,document.settings.aiPlayerTexts);
+      const mapped={...replayEdit,index,...(replayEdit.name?{name:replayEdit.target==="calendar"?replayEdit.name:canonicalContact(next,replayEdit.name,index)}:{})};applyManual(state,mapped,players,tombstones,document.settings.aiPlayerTexts);
     }
   };
   manualAt(-1);projectMerges(next,-1);
@@ -150,13 +162,14 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
         if (legacyEntry?.patch.notes) oldNotes = legacyEntry.patch.notes;
         if (legacyEntry?.patch.details) oldDetails = legacyEntry.patch.details;
       }
-      const patch = row.role === "user" ? {...emptyPatch(),calls:parsed.patch?.calls,bank:parsed.patch?.bank,transactions:parsed.patch?.transactions} : parsed.patch ?? (oldFormat ? legacyPatch(row.content) : null) ?? prior?.patch ?? emptyPatch();
+      const patch = row.role === "user" ? {...emptyPatch(),calls:parsed.patch?.calls,bank:parsed.patch?.bank,transactions:parsed.patch?.transactions,calendar:parsed.patch?.calendar} : parsed.patch ?? (oldFormat ? legacyPatch(row.content) : null) ?? prior?.patch ?? emptyPatch();
       // For a malformed edit to the same saved source, retain only its rejected
       // top-level fields. Valid lines still replace their old contributions.
       if (parsed.patch && prior && row.role === "assistant") for (const key of parsed.invalidFields) {
         if (key.includes(":")) {
           const [section,...parts]=key.split(":"); const name=parts.join(":");
           if(section==="contacts") { const old=prior.patch.contacts.find(c=>normalize(c.name)===name);if(old&&!patch.contacts.some(c=>normalize(c.name)===name))patch.contacts.push(old); }
+          else if(section==="calendar"){const old=prior.patch.calendar?.find(e=>normalize(e.name)===name);if(old&&!(patch.calendar??=[]).some(e=>normalize(e.name)===name))patch.calendar.push(old);}
           else if(section==="locations") { const old=prior.patch.locations.find(c=>normalize(c.name)===name);if(old&&!patch.locations.some(c=>normalize(c.name)===name))patch.locations.push(old); }
           else if(["calls","bank","transactions"].includes(section)){const k=section as "calls";const match=normalize(name.split(" | ")[0]);const current=(patch[k]??=[]) as unknown as Record<string,unknown>[];for(const old of (prior.patch[k]??[]) as unknown as Record<string,unknown>[])if(normalize(String(old.name??old.description))===match&&!current.some(v=>JSON.stringify(v)===JSON.stringify(old)))current.push(old);}
           else if(SECTIONS.includes(section as Section)) { const k=section as Section;const old=prior.patch.notes[k]?.find(n=>normalize(n.name)===name);if(old&&!(patch.notes[k]??=[]).some(n=>normalize(n.name)===name))patch.notes[k]!.push(old); }
@@ -166,6 +179,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
         else if (key === "weather" || key === "condition") patch.weather = prior.patch.weather;
         else if (WEATHER_DETAILS.includes(key as WeatherDetail) && prior.patch.weatherDetails?.[key as WeatherDetail]) (patch.weatherDetails??={})[key as WeatherDetail]=prior.patch.weatherDetails[key as WeatherDetail];
         else if (key === "contacts") patch.contacts = prior.patch.contacts;
+        else if(key==="calendar")patch.calendar=prior.patch.calendar;
         else if (key === "locations") patch.locations = prior.patch.locations;
         else if (SECTIONS.includes(key as never)) patch.notes[key as Section] = prior.patch.notes[key as Section];
       }
@@ -174,6 +188,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
       const accepted: Accepted = { at, patch, texts,emails, role: row.role, ...(row.name ? { name: row.name } : {}), prose: "" };
       next.accepted.push(accepted);
       if (row.role === "assistant") applyAI(next, patch, at, parsed.prose, players, tombstones, knownNotes);
+      applyCalendar(next,patch.calendar??[],at,parsed.prose,tombstones,reservedCalendar);
 
       const needsBankFallback=parsed.patch===null||parsed.invalidFields.some(k=>k==="bank"||k.startsWith("bank:"));
       const proven=needsBankFallback?prior?.bankProof??[]:[];
@@ -196,7 +211,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
             continue;
           }
         }
-        state.messages.push({ ...text, from,...(rawText.from!==from?{originalFrom:rawText.from}:{}),...(rawText.to!==text.to?{originalTo:rawText.to}:{}), direction, at, ...(typeof state.scene.date?.value==="string"?{date:state.scene.date.value}:{}), id: JSON.stringify([at.id, at.variant, ordinal]) });
+        state.messages.push({ ...text, authoredByUser:row.role==="user",from,...(rawText.from!==from?{originalFrom:rawText.from}:{}),...(rawText.to!==text.to?{originalTo:rawText.to}:{}), direction, at, ...(typeof state.scene.date?.value==="string"?{date:state.scene.date.value}:{}), id: JSON.stringify([at.id, at.variant, ordinal]) });
       }
       if(row.role==="assistant")report?.(row,parsed.issues);
     }
@@ -231,6 +246,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
   state.calls.sort((a,b)=>a.at.index-b.at.index);
   next.notices = [...state.notices];
   projectContacts(next);
+  next.calendarAdmissions=state.calendar.map(e=>normalize(e.name));
   return next;
 }
 
@@ -328,6 +344,7 @@ function applyAI(doc: Document, patch: Patch, at: Origin, prose: string, players
 
 export function applyManual(state:State,edit:ManualEdit,players:Set<string>,tombstones:Set<string>,allowPlayer=false):void {applyManualValue(state,edit,players,tombstones,allowPlayer);captureUserVersion(state,edit);}
 function applyManualValue(state: State, edit: ManualEdit, players: Set<string>, tombstones: Set<string>,allowPlayer=false): void {
+  if(calendarEdit(state,edit,tombstones))return;
   if(applyActivityEdit(state,edit,tombstones,players,allowPlayer||edit.playerWritingAllowed===true))return;
   const at = { id: `edit:${edit.id}`, index: edit.index, variant: "user" };
   if (edit.target === "scene" || edit.target === "weather") {

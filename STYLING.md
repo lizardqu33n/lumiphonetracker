@@ -264,8 +264,8 @@ The optional plain-dark override is included as a comment at the end of styles.c
 | `--lpt-bubble-out-border` | `var(--lpt-outline)` | Outgoing message bubble border. |
 | `--lpt-bubble-muted` | `var(--lpt-on-pastel-soft)` | Phone bubble muted. |
 | `--lpt-bubble-radius` | `20px` | Message bubble corner radius; lower sender-side corner is smaller. |
-| `--lpt-marker-closed` | `"♡"` | Phone marker closed. |
-| `--lpt-marker-open` | `"♥"` | Phone marker open. |
+| `--lpt-marker-closed` | Embedded unselected PNG | Closed/unselected heart artwork. |
+| `--lpt-marker-open` | Embedded selected PNG | Open/selected heart artwork. |
 | `--lpt-sparkle-glyph` | `"✦"` | Phone sparkle glyph. |
 | `--lpt-empty-glyph` | `"♡"` | Phone empty glyph. |
 | `--lpt-marker-color` | `var(--lpt-pink-1)` | Phone marker color. |
@@ -1029,3 +1029,171 @@ Home artwork: `.lpt-home-image` is the embedded house image inside `.lpt-softkey
 | `.lpt-personal-auto-start` | Off-by-default checkbox for starting tracking in new chats. |
 
 Profile change summaries and permission states use the existing `.lpt-preset-confirm` and `.lpt-side-help` classes.
+
+### 0.22.0 composer counter
+
+| Variable / class | Purpose |
+| --- | --- |
+| `--lpt-reply-counter-size` | Counter text size; defaults to the small UI font size. |
+| `--lpt-reply-counter-color` | Normal counter text; defaults to muted phone text. |
+| `--lpt-reply-counter-over-color` | Over-target text; defaults to normal phone text. |
+| `.lpt-reply-feedback` | Compact row for draft/sent feedback and character count. |
+| `.lpt-reply-counter` | Live 160-character guide, described to the reply input. |
+| `.lpt-reply-counter.is-over` | More than 160 visible characters; also says “over target.” |
+
+The counter and existing `.lpt-reply-status` share a row below the composer controls, keeping the input, emoji button and Add to draft aligned. Existing opaque phone surfaces remain in place.
+
+### 0.22.0 step 2: keyboard menu
+
+| Variable | Default / purpose |
+| --- | --- |
+| `--lpt-key-display` | `inline-grid`; use `none` to hide badges without disabling shortcuts. |
+| `--lpt-key-size` | `16px`; badge minimum width and height. |
+| `--lpt-key-font-size` | Small UI font size; digit size. |
+| `--lpt-key-font` | UI font; badge typeface. |
+| `--lpt-key-bg` | Pill background; badge fill. |
+| `--lpt-key-color` | Pill text color; badge digit. |
+| `--lpt-key-radius` | Existing radius; badge corner shape. |
+| `--lpt-key-gap` | Half existing spacing; space between badge and app label. |
+| `--lpt-key-focus-color` | Existing focus color; focused app outline. |
+| `--lpt-key-focus-width` | Existing focus width; outline thickness. |
+| `--lpt-key-focus-offset` | `2px`; outline offset. |
+
+| Class / attribute | Purpose |
+| --- | --- |
+| `.lpt-app-key` | Decorative number badge beside the existing text label. |
+| `.lpt-app-button.is-key-focused` | Keyboard-focused app tile; native `:focus-visible` is also supported. |
+| `.lpt-app-button[data-key="1"]` | App assigned key 1; equivalent attributes cover keys 1-9. |
+| `.lpt-app-button[aria-keyshortcuts]` | Accessible shortcut declaration. App accessible names stay unchanged. |
+
+Existing Home, button, icon and label classes remain. Arrows follow visible tiles' physical positions, including custom column counts and CSS order. Number assignments follow added-app order; CSS reordering or hiding does not rebind them. Remove an app through App Store to remove and renumber its shortcut. Phone styles and keyboard handling stay separate from the protected sidebar toolbar and Reset.
+
+Square pastel badges and a pink focus outline:
+
+```css
+.lpt-root {
+  --lpt-key-bg: #fff0aa;
+  --lpt-key-color: #220033;
+  --lpt-key-radius: 3px;
+  --lpt-key-focus-color: #ff77cc;
+  --lpt-key-focus-width: 3px;
+}
+```
+
+Two-column Home menu:
+
+```css
+.lpt-home { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+```
+
+Hide printed numbers but keep keyboard access:
+
+```css
+.lpt-root { --lpt-key-display: none; }
+```
+
+
+## Calendar (0.22.0)
+
+Calendar reuses the existing tightly cropped Notes artwork and opaque screen/card surfaces. No existing class was renamed.
+
+| Variable on `.lpt-root` | Controls |
+| --- | --- |
+| `--lpt-calendar-gap` | Space between Calendar rows and actions. |
+| `--lpt-calendar-padding` | Inner padding on event cards. |
+| `--lpt-calendar-radius` | Event card corner radius. |
+| `--lpt-calendar-bg` | Solid event card background. |
+| `--lpt-calendar-border` | Event card border color. |
+| `--lpt-calendar-due-color` | Due-event border color. |
+| `--lpt-calendar-muted` | Story clock and date/time text color. |
+| `--lpt-calendar-title-size` | Event title font size. |
+| `--lpt-calendar-text-size` | Calendar date/time and clock font size. |
+| `--lpt-calendar-icon-fill` | Calendar Home icon tile color. |
+
+| Class | Element |
+| --- | --- |
+| `.lpt-calendar` | Calendar screen section. |
+| `.lpt-calendar-clock` | Read-only established Scene date/time line. |
+| `.lpt-calendar-header` | Title, capacity counter and Add row. |
+| `.lpt-calendar-add` | Add event icon button. |
+| `.lpt-calendar-list` | Event card list. |
+| `.lpt-calendar-item` | One event card. |
+| `.lpt-calendar-item.is-completed` | Completed event. |
+| `.lpt-calendar-item.is-alarm` | Event with an alarm enabled. |
+| `.lpt-calendar-item.is-due` | Alarm due at established story time. |
+| `.lpt-calendar-title` | Event name. |
+| `.lpt-calendar-when` | Date/time row. |
+| `.lpt-calendar-date`, `.lpt-calendar-time` | Stated event date/day and time. |
+| `.lpt-calendar-date.is-empty`, `.lpt-calendar-time.is-empty` | Missing event date/time. |
+| `.lpt-calendar-status` | Event, alarm or completion status label. |
+| `.lpt-calendar-protection` | Collapsible field locks and restore controls. |
+| `.lpt-calendar-protection-title` | Locks and restore summary. |
+| `.lpt-calendar-actions` | Complete, Edit and Delete row. |
+| `.lpt-calendar-complete` | Mark done/pending button. |
+| `.lpt-calendar-edit` | Edit event icon button. |
+
+Forms use the existing `.lpt-form` classes. Calendar Home tiles use `[data-app="Calendar"]`; the derived due badge uses `[data-unread-for="@calendar"]` and existing badge classes. All ten apps remain reachable when added; the number badges stop at nine.
+
+
+## Closed-phone display (0.22.0)
+
+The launcher remains the single Open phone button. The old launcher variables still control the original artwork-only state; the following variables control the state with established time or counts. Keep a solid screen background and at least a 44px click/tap target.
+
+| Variable on `.lpt-root` | Controls |
+| --- | --- |
+| `--lpt-outer-width` | Whole closed display/button width (174px). |
+| `--lpt-outer-height` | Whole closed display/button height (80px). |
+| `--lpt-outer-art-width` | Width reserved for the supplied phone art (34px). |
+| `--lpt-outer-gap` | Space between art and external screen (6px). |
+| `--lpt-outer-padding` | External screen inner padding (6px). |
+| `--lpt-outer-bg` | Solid screen background, from card background. |
+| `--lpt-outer-color` | External text color. |
+| `--lpt-outer-border` | External screen border color. |
+| `--lpt-outer-radius` | External screen corner radius (12px). |
+| `--lpt-outer-font-size` | Count text size (12px). |
+| `--lpt-outer-time-size` | Established time size (13px). |
+| `--lpt-outer-icon-size` | Envelope/missed-call artwork size (16px). |
+
+| Class | Element |
+| --- | --- |
+| `.lpt-launcher.has-outer-display` | One Open phone button with visible external data. |
+| `.lpt-outer-screen` | Opaque external display, hidden when no values exist. |
+| `.lpt-outer-time` | Established Scene time, never a device clock. |
+| `.lpt-outer-row` | Icon and count row. |
+| `.lpt-outer-messages` | Personal unread-text row. |
+| `.lpt-outer-calls` | Personal unread-missed-call row. |
+| `.lpt-outer-label` | Plain count label, with ellipsis for a narrow custom width. |
+| `.lpt-outer-icon` | Existing supplied Messages/Calls image, contained without stretching. |
+
+The artwork keeps smooth scaling; the two small supplied pixel-art app images keep pixel rendering. Existing phone classes and artwork are unchanged. External text uses the body font. `.lpt-text-notice` remains available while open; closed arrivals use the external counts. Hover/focus tooltip and accessible description provide full values if custom CSS makes the display narrow. CSS cannot affect the protected sidebar toolbar or Reset.
+
+Shared-value linking in 0.22.0 adds no classes or variables. Weather, Calendar current-story text, strip, outer display and Contacts keep their existing styling hooks.
+
+Heart markers now use the supplied transparent 24px PNGs unchanged: pink selected for expanded items, purple unselected for collapsed items and empty-state decoration. `--lpt-heart-size` defaults to `24px`; existing marker/empty-glyph overrides and the neutral theme remain available. Pixel rendering keeps the artwork sharp. No new classes or external files.
+
+
+## Sidebar wording blocks (0.22.0 v4)
+
+These keep existing sidebar color/font variables and add no new settings or phone screens.
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-personal-check` | Personal new-chat checkbox row. |
+| `.lpt-personal-select-row` | Profile/wording selector and main action row. |
+| `.lpt-personal-button.is-subtle` | Secondary profile/wording action. |
+| `.lpt-wording-mode` | Blocks/Full prompt view selector. |
+| `.lpt-wording-tab`, `.lpt-wording-tab.is-active` | Editor view button and selected state. |
+| `.lpt-wording-blocks` | App wording block list. |
+| `.lpt-wording-block`, `.lpt-wording-block.is-open`, `.lpt-wording-block.is-off` | Block card, expanded card and removed-app state. |
+| `.lpt-wording-block-head` | Block title, summary and Edit row. |
+| `.lpt-wording-block-info` | Title and summary wrapper. |
+| `.lpt-wording-block-title-row` | Title and Off badge row. |
+| `.lpt-wording-block-title` | App section title. |
+| `.lpt-wording-block-badge` | Removed-app Off label. |
+| `.lpt-wording-block-preview` | Compact prose summary. |
+| `.lpt-wording-block-edit` | Edit/Done block button. |
+| `.lpt-wording-block-drawer` | Expanded inline editor area. |
+| `.lpt-wording-block-editor` | Block prose textarea. |
+| `.lpt-wording-block-reset` | Reset section action. |
+| `.lpt-setup-group-head` | Setup field-group heading/actions row. |
+| `.lpt-setup-link` | Compact Select all/Clear all action. |

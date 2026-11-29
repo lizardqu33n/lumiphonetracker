@@ -106,3 +106,9 @@ bun scripts/test-ui.ts --screenshots-only
 ```
 
 Performance and the operator-selected no-macros package: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+Planned features: [0.22.0 roadmap](docs/ROADMAP.md).
+
+Calendar is an optional story-time event/alarm list in 0.22.0. Add it from the App Store; see INSTALL.md for limits and story-clock behavior.
+
+The 0.22.0 closed-phone display shows established story time and your unread text/missed-call counts. It uses existing artwork and no polling or extra model requests. See INSTALL.md, STYLING.md and docs/PERFORMANCE.md.

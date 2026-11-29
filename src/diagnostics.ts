@@ -60,6 +60,8 @@ export function failureDetails(error: unknown): { category: string; operation?: 
     "Invalid helper entries":"schema.document_invalid",
     "Invalid helper entry":"schema.document_invalid",
     "Invalid saved tracker":"schema.document_invalid",
+    "Invalid calendar admissions":"schema.calendar_invalid",
+    "Invalid calendar state":"schema.calendar_invalid",
     "Invalid checkpoint":"schema.checkpoint_invalid",
     "Invalid checkpoint source":"schema.checkpoint_invalid",
     "Invalid saved source":"schema.entry_invalid",
@@ -110,7 +112,7 @@ export function failureDetails(error: unknown): { category: string; operation?: 
     /^The chat changed\./.test(message)?"conflict.chat_revision_mismatch":
     /^(Reopen this contact\.|Reopen the contact before changing its portrait\.|That name is a merged alias\.)/.test(message)?"guard.stale_entity_ref":
     /^(This section is full\.|Contacts is full|Locations is full|This app is full\.|Portrait storage is full\.)/.test(message)?"guard.capacity_limit":
-    /^(A contact with that name|A place with that name|A note with that name|An account with that name)/.test(message)?"guard.duplicate_entity":
+    /^(A contact with that name|A place with that name|A note with that name|An account with that name|An event with that name)/.test(message)?"guard.duplicate_entity":
     (original instanceof Error && original.name==="AbortError")||/\babort(ed)?\b/i.test(message)?"host.aborted":
     /timed? out|timeout|deadline/i.test(message)?"host.timeout":
     /permission|forbidden|unauthori[sz]ed|access denied/i.test(message)?"auth.permission_denied":

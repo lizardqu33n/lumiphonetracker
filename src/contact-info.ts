@@ -11,12 +11,21 @@ export function readContactInfo(value:unknown,name:string):ContactInfo {
 }
 export const phoneKey=(s:string)=>s.replace(/[ ()\-.]/g,"").trim();
 export const addressKey=(s:string)=>s.trim().toLocaleLowerCase("en-US");
-export function contactMatch(doc:Pick<Document,"contactInfo"> & Partial<Pick<Document,"edits">> & {contactRenames?:Pick<Document["edits"][number],"target"|"name"|"rename">[]},value:string,mode:"phone"|"email"="phone"):string|undefined {
+export type ContactSource=Pick<Document,"contactInfo"> & Partial<Pick<Document,"edits">> & {state?:Pick<Document["state"],"contacts">;contactRenames?:Pick<Document["edits"][number],"target"|"name"|"rename">[]};
+/** Confirmed contact book wins; embedded info is a legacy fallback, not a second authority. */
+export function contactInfoFor(doc:Pick<Document,"contactInfo">,contact:Contact):ContactInfo {return doc.contactInfo?.[normalize(contact.name)]??contact.info??emptyContactInfo(contact.name);}
+export function contactMatch(doc:ContactSource,value:string,mode:"phone"|"email"="phone"):string|undefined {
  const key=mode==="phone"?phoneKey(value):addressKey(value);if(!key)return;
- const matches=Object.values(doc.contactInfo??{}).filter(c=>{const addresses=[c[mode],...(mode==="phone"?c.alternatePhones??[]:c.alternateEmails??[])];return addresses.some(address=>!!address&&(mode==="phone"?phoneKey(address):addressKey(address))===key);});
- if(matches.length===1)return matches[0].name;if(matches.length>1)return; // Never choose between duplicate addresses.
+ const book=Object.values(doc.contactInfo??{});for(const c of doc.state?.contacts??[])if(c.info&&!doc.contactInfo?.[normalize(c.name)])book.push(c.info);
+ let found:string|undefined;for(const c of book)if([c[mode],...(mode==="phone"?c.alternatePhones??[]:c.alternateEmails??[])].some(address=>!!address&&(mode==="phone"?phoneKey(address):addressKey(address))===key)){if(found!==undefined)return;found=c.name;}
+ if(found!==undefined)return found;
  let name=value;for(const e of doc.contactRenames??doc.edits??[])if(e.target==="contact"&&e.rename&&normalize(e.name??"")===normalize(name))name=e.rename;
- return Object.values(doc.contactInfo??{}).find(c=>normalize(c.name)===normalize(name)||(c.aliases??[]).some(n=>normalize(n)===normalize(name)))?.name;
+ const exact=book.find(c=>normalize(c.name)===normalize(name))?.name??doc.state?.contacts.find(c=>normalize(c.name)===normalize(name))?.name;if(exact)return exact;
+ for(const c of book)if((c.aliases??[]).some(n=>normalize(n)===normalize(name))){if(found!==undefined)return;found=c.name;}return found;
+}
+export function contactInfoParts(doc:Pick<Document,"settings"|"contactInfo">,c:Contact):string[]{
+ const i=contactInfoFor(doc,c);if(c.player||i.kind==="Main")return [];
+ return [...(doc.settings.apps.Messages&&i.phone?[`phone=${i.phone}${i.fakeFields?.includes("phone")?" [made up]":""}`]:[]),...(doc.settings.apps.Email&&i.email?[`email=${i.email}${i.fakeFields?.includes("email")?" [made up]":""}`]:[]),...(i.relationship?[`relationship=${i.relationship}`]:[]),...i.details.slice(0,3).map(d=>`${d.label}=${d.value.slice(0,80)}`)];
 }
 export function contactDuplicates(info:Record<string,ContactInfo>):boolean {
  for(const mode of ["phone","email"] as const){const seen=new Set<string>();for(const c of Object.values(info)){const own=new Set([c[mode],...(mode==="phone"?c.alternatePhones??[]:c.alternateEmails??[])].map(v=>mode==="phone"?phoneKey(v):addressKey(v)).filter(Boolean));for(const key of own){if(seen.has(key))return true;seen.add(key);}}}return false;
@@ -28,7 +37,7 @@ export function projectContacts(doc:Document,names:string[]=[]):void {
   contact.info=info;const first=key.split(" ")[0];const possible=names.filter(n=>normalize(n).split(" ")[0]===first&&normalize(n)!==key);contact.matchHint=!info.locked&&!exact&&possible.length?`First-name-only match: ${possible.join(" / ")}. Check Main or NPC.`:undefined;
  }
 }
-export function contactContinuity(doc:Document):string {
+export function contactContinuity(doc:Document,exclude:ReadonlySet<string>=new Set()):string {
  if(!doc.settings.apps.Contacts||!CONTACT_KEYS.some(k=>doc.settings.enabled[`contacts.${k}`]))return "";
- return doc.state.contacts.slice(0,30).flatMap(c=>{const i=c.info??doc.contactInfo?.[normalize(c.name)];if(!i)return [];const main=c.player||i.kind==="Main";const parts=[...(doc.settings.apps.Messages&&i.phone&&!main?[`phone=${i.phone}${i.fakeFields?.includes("phone")?" [made up]":""}`]:[]),...(doc.settings.apps.Email&&i.email&&!main?[`email=${i.email}${i.fakeFields?.includes("email")?" [made up]":""}`]:[]),...(i.relationship&&!main?[`relationship=${i.relationship}`]:[]),...(!main?i.details.slice(0,3).map(d=>`${d.label}=${d.value.slice(0,80)}`):[])];return parts.length?[`${c.name} (${i.kind}): ${parts.join("; ")}`]:[];}).join("\n").slice(0,2200).replaceAll("{{","{ {").replaceAll("}}","} }");
+ return doc.state.contacts.slice(0,30).filter(c=>!exclude.has(normalize(c.name))).flatMap(c=>{const parts=contactInfoParts(doc,c);return parts.length?[`${c.name} (${contactInfoFor(doc,c).kind}): ${parts.join("; ")}`]:[];}).join("\n").slice(0,2200).replaceAll("{{","{ {").replaceAll("}}","} }");
 }

@@ -340,6 +340,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     for (const [id, p] of readRequests) { clearTimeout(p.timer); p.reject(new Error("The chat changed.")); readRequests.delete(id); }
     for (const [id, p] of updates) { clearTimeout(p.timer); p.reject(new Error("The chat changed. Your original chat keeps its saved changes.")); updates.delete(id); }
     for(const [id,p]of trackerRequests){clearTimeout(p.timer);p.reject(new Error("The chat changed."));trackerRequests.delete(id);}
+    for(const [id,p]of setupRequests){clearTimeout(p.timer);p.reject(new Error("The chat changed. Reopen setup in the original chat."));setupRequests.delete(id);}
+    for(const [id,p]of personalRequests){clearTimeout(p.timer);p.reject(new Error("The chat changed."));personalRequests.delete(id);}
     if (chatId) sendSync();
   };
   disposers.push(ctx.events.on("CHAT_SWITCHED", (payload: unknown) => { if (isRecord(payload)) switchChat(typeof payload.chatId === "string" ? payload.chatId : null); }));

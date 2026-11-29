@@ -361,3 +361,31 @@ explicit locks, whatever the AI-edit switch says.
 the AI-edit switch; compact continuity marks edited/locked fields and fake addresses.
 No extra macro, tag or record type is introduced. See WIZARD-FIX-2.md for the explicit
 exceptions, duplicate review, merging, scopes and migration limitations.
+
+
+## Calendar (optional, 0.22.0)
+
+Only while Calendar is added and its Events and alarms switch is on:
+
+```text
+<phone-state>
+event: Station meeting | date=Friday | time=7 PM
+event: Station meeting | alarm=on ~ "An alarm is set for Station meeting."
+event_done: Station meeting ~ "They completed the Station meeting."
+</phone-state>
+```
+
+Write only changed established fields. Omit unknown or unchanged date/time fields; placeholders such as unknown, none and N/A are rejected. Titles are unique case-insensitively and must appear in the narration for a new AI event. Titles are limited to 100 characters/16 words, date/time to 80 characters. Normal shorthand restrictions apply: no field separator, line break or `<` in values. Invalid lines do not discard valid lines.
+
+`alarm` is exactly `on` or `off`, with an exact narration quote about an alarm/reminder. `event_done` needs an exact completion/cancellation quote and cannot create an unknown event. User-edited date/time replacements also need a quote under the existing edit protection rules; hard locks remain protected. Manual controls may clear date/time or mark an event pending again.
+
+The list holds 30 entries, including completed ones, without automatic deletion. Re-reading a source does not duplicate a title. Swipes, regenerations and deleted sources rebuild from selected messages; deletion tombstones prevent resurrection. Removed apps retain data while suppressing instructions and continuity. Pending continuity in `{{phone_format}}` / `{{phone_state}}` contains at most five events, with due alarms first. Completed events are omitted.
+
+Alarm status uses Scene date/time only, not a device clock. A bare `7` is not guessed as AM/PM. The displayed due count is derived, not personal unread state. There is no new macro registration, host permission, polling or generation call.
+
+
+## Linked values and compact continuity (0.22.0)
+
+Writing syntax is unchanged. `time:`, `date:` and `season:` update Scene's current-story fields only; Weather, the top strip, Calendar's current-story clock and closed display read those same values. Message/call/transaction timestamps, bank as-of times and scheduled event dates/times remain distinct stated facts.
+
+Prompt continuity combines each in-scene contact's enabled status and confirmed metadata into one record. Logs reference the matched contact name rather than copying card details. Only exact confirmed addresses/full names/explicit aliases are linked; ambiguous matches stay unresolved. Legacy People notes retain distinct context, while exact whole facts already supplied by the same in-scene contact can be omitted from continuity. Saved notes are not deleted or rewritten. Parser limits, player protections and user locks are unchanged.

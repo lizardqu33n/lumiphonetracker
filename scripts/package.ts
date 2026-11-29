@@ -3,6 +3,13 @@ import { execFileSync } from "node:child_process";
 
 // Include an explicit allowlist; never package dependencies or personal inputs.
 const files = [
+ "scripts/check-wording-blocks.ts",
+ "tests/heart-art.test.ts", "scripts/check-hearts.ts",
+ "src/story-clock.ts", "tests/linked-data.test.ts", "scripts/check-linked-data.ts",
+ "src/phone-counts.ts", "tests/phone-counts.test.ts", "tests/outer-fixtures.ts", "tests/outer-memory.ts", "scripts/check-outer-screen.ts", "scripts/benchmark-failures.ts",
+ "src/calendar.ts", "tests/calendar.test.ts", "scripts/check-calendar.ts",
+ "src/phone-keyboard.ts", "tests/phone-keyboard.test.ts", "scripts/check-phone-keyboard.ts",
+ "src/reply-feedback.ts", "tests/reply-feedback.test.ts", "scripts/check-reply-counter.ts", "docs/ROADMAP.md",
  "AGENTS.md",
  "scripts/check-usability.ts",
  "src/manual-undo.ts", "tests/usability.test.ts",
@@ -114,6 +121,7 @@ const files = [
   "tests/part4.test.ts",
   "tests/personal.test.ts",
   "tests/portraits.test.ts",
+  "tests/review-fixes.test.ts",
   "tests/prompt-interceptor.test.ts",
   "tests/setup-wizard.test.ts",
   "tests/shorthand.test.ts",

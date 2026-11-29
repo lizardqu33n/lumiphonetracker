@@ -31,8 +31,12 @@ export function promptNeedsTextAdmission(messages:LlmMessageDTO[],settings:Setti
 export function trimPhoneHistory(messages: LlmMessageDTO[], settings: Settings, document?: Document,check:()=>void=()=>{}): LlmMessageDTO[] {
   check();const recent=retentionWindow(messages);
   const admittedTexts=new Set<string>();
-  const textKey=(source:string,from:string,body:string,to:string)=>JSON.stringify([source,normalize(from),body,to]);
-  for(const t of document?.state.messages??[]){admittedTexts.add(textKey("id:"+t.at.id,t.from,t.text,t.to??""));admittedTexts.add(textKey("index:"+t.at.index,t.from,t.text,t.to??""));}
+  const textKey=(source:string,from:string,body:string,to:string)=>JSON.stringify([source,normalize(from),body,normalize(to)]);
+  for(const t of document?.state.messages??[]){
+    const froms=t.originalFrom&&t.originalFrom!==t.from?[t.from,t.originalFrom]:[t.from];
+    const tos=t.originalTo&&t.originalTo!==t.to?[t.to??"",t.originalTo]:[t.to??""];
+    for(const from of froms)for(const to of tos){admittedTexts.add(textKey("id:"+t.at.id,from,t.text,to));admittedTexts.add(textKey("index:"+t.at.index,from,t.text,to));}
+  }
   return messages.map((message, index) => {
     check();if (!message.__isChatHistory) return message;
     const transform = (text: string) => {

@@ -1,3 +1,8 @@
+import {storyClock,sceneText} from "./story-clock";
+import {phoneCounts} from "./phone-counts";
+import {CALENDAR_CAP,CALENDAR_FIELDS,alarmStatus,type CalendarEvent} from "./calendar";
+import {appNumber,nextTile,keyboardEditor,type ArrowKey} from "./phone-keyboard";
+import {ReplyFeedback,replyCharacters,REPLY_TARGET} from "./reply-feedback";
 import type {PhoneSnapshot as PhoneDocument} from "./ui-snapshot";
 import { HOME_IMAGE } from "./home-icon";
 import { ACTION_IMAGES } from "./action-images";
@@ -7,7 +12,7 @@ import {showCopyableError} from "./copy-error";
 import {fieldKey,restorable,fieldValue,type FieldRef} from "./field-protection";
 import { FIELD_ICONS } from "./field-icons";
 import {CONTACT_ICONS} from "./contact-icons";
-import {emptyContactInfo,contactDuplicates,contactMatch} from "./contact-info";
+import {emptyContactInfo,contactInfoFor,contactDuplicates,contactMatch} from "./contact-info";
 import {renderEmojiText,attachEmojiPicker} from "./emoji";
 import {preparePortrait,portraitBytes,portraitSource,portraitKey,initialTone,emptyPortraitSources,PORTRAIT_INPUT_LIMIT,type PortraitSources} from "./portraits";
 import type { Cell, Contact, ManualEdit, Note, Section } from "./model";
@@ -32,6 +37,7 @@ export interface ViewActions {
 }
 export const DESCRIPTIONS: Record<App, string> = {
   Scene: "Where the story is happening right now.", Weather: "Only the weather the story has established.",
+  Calendar:"Story events and alarms, using Scene date and time.",
   Calls:"Calls established in the story.", Email:"Emails actually sent in the story.", Bank:"Only balances and transactions the story states.",
   Locations: "Places that matter in this story.", Notes: "People, items, rules, and plans worth remembering.",
   Contacts: "What the story has established about each character.", Messages: "Texts actually sent in the story.",
@@ -50,7 +56,7 @@ const CONTROL_PATHS: Record<string, string[]> = {
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag); node.className = cls; if (text !== undefined) renderEmojiText(node,normalSpaces(text)); return node;
 }
-export function appImage(name:string):HTMLImageElement {const img=el("img","lpt-app-image");img.src=APP_IMAGES[name]??"";img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;return img;}
+export function appImage(name:string):HTMLImageElement {const img=el("img","lpt-app-image");img.src=APP_IMAGES[name==="Calendar"?"Notes":name]??"";img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;return img;}
 export function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "lpt-icon"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
@@ -102,6 +108,12 @@ interface FormField { key: string; label: string; value: string; multiline?: boo
 export class PhoneView {
   readonly root = el("div", "lpt-root");
   readonly launcher = button("", "lpt-launcher", () => this.open());
+  private outer = el("span", "lpt-outer-screen");
+  private outerTime = el("span", "lpt-outer-time");
+  private outerMessages = el("span", "lpt-outer-messages lpt-outer-row");
+  private outerCalls = el("span", "lpt-outer-calls lpt-outer-row");
+  private outerMessageLabel = el("span", "lpt-outer-label");
+  private outerCallLabel = el("span", "lpt-outer-label");
   private frame = el("section", "lpt-frame");
   private content = el("main", "lpt-content");
   private softkeys = el("footer", "lpt-softkeys");
@@ -138,6 +150,7 @@ export class PhoneView {
   private pendingReads = new Set<string>();
   private chatEpoch = 0;
   private replySelections=new Map<string,{start:number;end:number}>();
+  private replyFeedback=new ReplyFeedback();
   private replyDrafts = new Map<string, string>();
   private manualDrafts = new Map<string, string>();
   private textNotice = el("p", "lpt-text-notice");
@@ -146,7 +159,10 @@ export class PhoneView {
     this.launcher.setAttribute("aria-label", "Open phone");
     const launcherImage=el("img","lpt-launcher-image");
     launcherImage.src=LAUNCHER_ICON;launcherImage.alt="";launcherImage.setAttribute("aria-hidden","true");launcherImage.draggable=false;
-    this.launcher.append(launcherImage);
+    this.outer.setAttribute("aria-hidden","true");this.outer.hidden=true;
+    for(const [row,name,label] of [[this.outerMessages,"Messages",this.outerMessageLabel],[this.outerCalls,"Calls",this.outerCallLabel]] as const){const image=appImage(name);image.classList.add("lpt-outer-icon");row.append(image,label);}
+    this.outer.append(this.outerTime,this.outerMessages,this.outerCalls);
+    this.launcher.append(launcherImage,this.outer);this.launcher.title="Open phone";
     this.back.setAttribute("aria-label", "Back to Home"); this.back.append(actionImage("back")); this.back.title="Back to Home";
     const close = button("", "lpt-close", () => this.close()); close.setAttribute("aria-label", "Close phone"); close.append(actionImage("close")); close.title="Close phone";
     const header = el("header", "lpt-header"); header.append(this.back, this.heading, close);
@@ -155,6 +171,7 @@ export class PhoneView {
     this.frame.setAttribute("aria-label", "Lumi Phone Tracker"); this.frame.append(speaker,this.storyStrip, header, this.textNotice, this.content, this.softkeys);
     this.probe.setAttribute("aria-hidden", "true"); this.root.append(this.launcher, this.frame, this.probe); mount.append(this.root);
     this.root.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } });
+    this.root.addEventListener("keydown",e=>this.menuKey(e));
     this.observer = new ResizeObserver(() => this.measure()); this.observer.observe(this.root); this.observer.observe(this.probe); this.observer.observe(this.launcher);
     window.visualViewport?.addEventListener("resize",this.viewportFit);
     this.render(); this.setOpen(false);
@@ -174,6 +191,7 @@ export class PhoneView {
     const previous = new Set(this.doc?.state.messages.filter(m => m.direction === "incoming").map(m => JSON.stringify([m.id, receipt(m)])) ?? []);
     const arrived = doc?.trackingEnabled!==false && !changedChat && this.doc && doc?.settings.apps.Messages&&doc.settings.enabled.messages ? doc.state.messages.filter(m => m.direction === "incoming" && !previous.has(JSON.stringify([m.id, receipt(m)]))) : [];
     if(changedChat)this.rememberPosition();
+    if(changedChat||!doc||doc.trackingEnabled===false||!doc.settings.apps.Messages||!doc.settings.enabled.messages)this.replyFeedback.reset();else for(const sent of this.replyFeedback.observe(doc)){if(normalSpaces((this.replyDrafts.get(sent.thread)??"").trim())===sent.text){this.replyDrafts.delete(sent.thread);this.replySelections.delete(sent.thread);}if(sent.tag&&this.manualDrafts.get(sent.thread)===sent.tag)this.manualDrafts.delete(sent.thread);}
     this.doc = doc;
     if(doc?.trackingEnabled===false)this.app="Home";
     if(this.app!=="Home"&&!doc?.settings.apps[this.app])this.app="Home";
@@ -218,25 +236,38 @@ export class PhoneView {
     this.customStyle.textContent = ""; this.prefs = { ...this.prefs, css: "" };
     this.setOpen(true); requestAnimationFrame(() => this.measure());
   }
-  open(app?: App): void { if (app) this.navigate(app); this.setOpen(true); this.back.hidden ? this.frame.querySelector<HTMLElement>(".lpt-app-button, .lpt-close")?.focus() : this.back.focus(); }
+  private focusMenu():void{
+    const target=this.app==="Home"?this.content.querySelector<HTMLElement>(".lpt-app-button"):this.back.hidden?this.content.querySelector<HTMLElement>(".lpt-contact-back,.lpt-thread-back"):this.back;
+    (target??this.frame.querySelector<HTMLElement>(".lpt-close"))?.focus({preventScroll:true});
+  }
+  private menuKey(event:KeyboardEvent):void{
+    if(!this.openState||this.editing||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!this.doc||this.doc.trackingEnabled===false||keyboardEditor(event.composedPath()))return;
+    const index=appNumber(event),apps=APPS.filter(a=>this.doc?.settings.apps[a]);
+    if(index!==null&&apps[index]){event.preventDefault();event.stopPropagation();this.navigate(apps[index]);this.focusMenu();return;}
+    if(this.app!=="Home"||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
+    const buttons=Array.from(this.content.querySelectorAll<HTMLButtonElement>(".lpt-home .lpt-app-button")).filter(b=>!b.disabled&&b.getClientRects().length&&getComputedStyle(b).visibility!=="hidden");
+    const active=event.composedPath().find(n=>n instanceof HTMLElement&&n.matches(".lpt-app-button"));
+    const next=nextTile(buttons.map(b=>b.getBoundingClientRect()),buttons.indexOf(active as HTMLButtonElement),event.key as ArrowKey);
+    if(next<0)return;event.preventDefault();event.stopPropagation();buttons[next].focus({preventScroll:true});buttons[next].classList.add("is-key-focused");buttons[next].scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+  open(app?: App): void { if (app) this.navigate(app); this.setOpen(true);this.focusMenu(); }
+
   close(): void { this.rememberPosition();this.setOpen(false); this.launcher.focus(); }
-  destroy(): void { window.visualViewport?.removeEventListener("resize",this.viewportFit);this.portraitEpoch++;clearTimeout(this.noticeTimer); this.chatEpoch++; this.observer.disconnect(); this.portraitValidation.clear();this.root.remove(); }
+  destroy(): void { window.visualViewport?.removeEventListener("resize",this.viewportFit);this.portraitEpoch++;clearTimeout(this.noticeTimer); this.chatEpoch++;this.replyFeedback.reset(); this.observer.disconnect(); this.portraitValidation.clear();this.root.remove(); }
   private setOpen(open: boolean): void {
     this.openState = open;if(open&&this.renderDirty)this.render();if(open&&(this.app==="Contacts"||this.app==="Messages"))this.actions.portraits?.(); this.root.dataset.open = String(open); this.frame.hidden = !open; this.launcher.hidden = open;
     if (open) this.frame.insertBefore(this.textNotice, this.content); else this.root.insertBefore(this.textNotice, this.frame);
     this.measure(); this.markVisibleConversation();this.markVisibleActivity();
   }
   private measure(): void {
-    const node = this.openState || !this.textNotice.hidden ? this.probe : this.launcher;
+    const node = this.openState ? this.probe : this.launcher;
     const computed = getComputedStyle(node);
     const width = node.offsetWidth || Number.parseFloat(computed.width);
     const height = node.offsetHeight || Number.parseFloat(computed.height);
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
-    // Fractional line heights must round up so the protected viewport never clips a notice.
-    const closedHeight = this.textNotice.hidden ? height : Math.max(48, Math.ceil(this.root.getBoundingClientRect().height));
-    this.actions.size(Math.max(48, width), Math.max(48, this.openState ? height : closedHeight), this.openState);
+    this.actions.size(Math.max(48, Math.ceil(width)), Math.max(48, Math.ceil(height)), this.openState);
   }
-  private navigate(app: App | "Home"): void { this.rememberPosition(); if(app==="Home"){this.selectedContact=null;this.locationOrigin=null;} this.app = app!=="Home"&&!this.doc?.settings.apps[app]?"Home":app; this.editing = false; this.render();if(app==="Contacts"||app==="Messages")this.actions.portraits?.(); this.markVisibleActivity(); }
+  private navigate(app: App | "Home"): void { const focused=this.mount instanceof ShadowRoot?this.mount.activeElement:document.activeElement,hadFocus=!!focused&&this.root.contains(focused);this.rememberPosition(); if(app==="Home"){this.selectedContact=null;this.locationOrigin=null;} this.app = app!=="Home"&&!this.doc?.settings.apps[app]?"Home":app; this.editing = false; this.render();if(hadFocus)this.focusMenu();if(app==="Contacts"||app==="Messages")this.actions.portraits?.(); this.markVisibleActivity(); }
   private render(): void {
     const viewKey=JSON.stringify([this.doc?.chatId,this.app,this.selectedContact,this.selectedText]);if(this.content.dataset.viewKey===viewKey)this.rememberPosition();const restoreTop=this.positions.get(viewKey)??0;this.content.dataset.viewKey=viewKey;
     this.renderDirty=false;
@@ -253,7 +284,7 @@ export class PhoneView {
     this.content.replaceChildren(); this.error.textContent = ""; this.status.textContent = "";
     this.heading.textContent = this.app === "Home" ? "" : this.app;
     this.heading.hidden=this.app==="Home";
-    const scene=this.doc?.state.scene;const clock=[this.enabled("scene.time")?valueText(scene?.time):"",this.enabled("scene.date")?valueText(scene?.date):""].filter(Boolean);
+    const sceneClock=this.doc?storyClock(this.doc):{time:"",date:""};const clock=[sceneClock.time,sceneClock.date].filter(Boolean);
     renderEmojiText(this.storyStrip,clock.join(" \u00b7 "));this.storyStrip.hidden=!clock.length;
     const header=this.frame.querySelector<HTMLElement>(".lpt-header")!;
     this.frame.insertBefore(this.storyStrip,header);
@@ -269,12 +300,12 @@ export class PhoneView {
     const softBtn = (label: string, cls: string, fn: () => void) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     if (this.app === "Home") {
       if(this.doc){const on=this.doc.trackingEnabled!==false;const fullLabel=on?"Turn off for this chat":"Turn on for this chat";const toggle=softBtn("","lpt-chat-toggle lpt-softkey-btn lpt-softkey-track",()=>{void this.change({trackingEnabled:!on});});toggle.dataset.on=String(on);const dot=el("span","lpt-track-dot");dot.setAttribute("aria-hidden","true");toggle.append(dot,el("span","lpt-track-label",on?"Tracking: On":"Tracking: Off"));toggle.setAttribute("aria-pressed",String(on));toggle.setAttribute("aria-label",fullLabel);toggle.title=fullLabel;setSoftkeys(toggle, null);if(!on){this.content.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."));this.refreshBadges();this.measure();return;}} else setSoftkeys(null, null);
-      const home = el("div", "lpt-home");
-      for (const app of APPS.filter(a=>this.doc?.settings.apps[a])) {
+      const home = el("div", "lpt-home");home.setAttribute("role","group");home.setAttribute("aria-label","Apps. Use number keys to open apps, or arrow keys and Enter.");
+      for (const [index,app] of APPS.filter(a=>this.doc?.settings.apps[a]).entries()) {
         const b = button("", "lpt-app-button", () => this.navigate(app)); b.dataset.app = app;
         const image = el("span", "lpt-app-icon"); image.append(appImage(app));
-        b.append(image, el("span", "lpt-app-label", app));
-        if (app === "Messages") image.append(this.unreadBadge("*"));if(app==="Calls")image.append(this.unreadBadge("@calls"));if(app==="Email")image.append(this.unreadBadge("@email")); home.append(b);
+        const label=el("span","lpt-app-label",app);if(index<9){const key=el("span","lpt-app-key",String(index+1));key.setAttribute("aria-hidden","true");label.prepend(key);b.dataset.key=String(index+1);b.setAttribute("aria-keyshortcuts",String(index+1));b.title=`${app} (key ${index+1})`;}b.addEventListener("focus",()=>b.classList.toggle("is-key-focused",b.matches(":focus-visible")));b.addEventListener("blur",()=>b.classList.remove("is-key-focused"));b.append(image,label);
+        if (app === "Messages") image.append(this.unreadBadge("*"));if(app==="Calls")image.append(this.unreadBadge("@calls"));if(app==="Email")image.append(this.unreadBadge("@email"));if(app==="Calendar")image.append(this.unreadBadge("@calendar")); home.append(b);
       }
       this.content.append(home);
       if(this.doc&&!home.children.length)this.empty("No apps added. Add apps from the sidebar's Phone tab.");
@@ -291,6 +322,7 @@ export class PhoneView {
       else if (this.app === "Contacts") this.contacts();
       else if (this.app === "Locations") this.locations();
       else if (this.app === "Notes") this.notes();
+      else if(this.app==="Calendar")this.calendar();
       else if (this.app === "Messages") this.messages();
       else if(["Calls","Email","Bank"].includes(this.app))this.activities(this.app as "Calls"|"Email"|"Bank");
       const backSoft = softBtn("", "lpt-softkey-btn lpt-softkey-back", () => {
@@ -320,6 +352,7 @@ export class PhoneView {
       const input = card?.querySelector<HTMLTextAreaElement>(".lpt-reply-input");
       if (input) { input.focus(); input.setSelectionRange(replyFocus.start, replyFocus.end); }
     }
+    if(this.openState&&!this.frame.hidden&&focused instanceof HTMLElement&&focused.matches(".lpt-app-button")&&this.app==="Home"){const tile=Array.from(this.content.querySelectorAll<HTMLButtonElement>(".lpt-app-button")).find(b=>b.dataset.app===focused.dataset.app);if(tile)tile.focus({preventScroll:true});else this.focusMenu();}
     this.pendingThreadScroll=this.app==="Messages"&&this.selectedText!==null&&(!oldScroll||oldScroll.key!==this.selectedText||oldScroll.bottom);
     requestAnimationFrame(() => {if(this.content.dataset.viewKey===viewKey)this.content.scrollTop=restoreTop;const list=this.content.querySelector<HTMLElement>(".lpt-text-list");if(list)list.scrollTop=oldScroll?.key===this.selectedText&&!oldScroll.bottom?oldScroll.top:list.scrollHeight;this.pendingThreadScroll=false;this.measure();});
   }
@@ -339,7 +372,7 @@ export class PhoneView {
     controls.forEach(control => { control.disabled = true; });
     try {
       const doc = await this.actions.update(change, revision); this.editing = false; this.receive(doc);if(this.renderDirty&&this.openState)this.render();
-      this.setStatus(change.undo?"Last change undone.":change.mergeContacts?"Contacts merged.":change.edit?`${({scene:"Scene",weather:"Weather",contact:"Contact",location:"Location",note:"Note",call:"Call",email:"Email",bank:"Account",transaction:"Transaction"} as Record<string,string>)[change.edit.target??""]??"Tracker"} ${change.edit.remove?"deleted":"updated"}.`:change.contactInfo||change.portrait?"Contact updated.":change.fieldControl?"Field protection updated.":change.settings?"Settings saved.":"Tracker updated.");
+      this.setStatus(change.undo?"Last change undone.":change.mergeContacts?"Contacts merged.":change.edit?`${({scene:"Scene",weather:"Weather",contact:"Contact",location:"Location",note:"Note",call:"Call",email:"Email",bank:"Account",transaction:"Transaction",calendar:"Event"} as Record<string,string>)[change.edit.target??""]??"Tracker"} ${change.edit.remove?"deleted":"updated"}.`:change.contactInfo||change.portrait?"Contact updated.":change.fieldControl?"Field protection updated.":change.settings?"Settings saved.":"Tracker updated.");
       return "saved";
     } catch (e) {
       this.setStatus("");
@@ -540,7 +573,7 @@ export class PhoneView {
     }
     for(const [field,flag]of [["time","weather.time"],["date","weather.date"],["season","scene.season"]] as const){
       if(!this.enabled(flag)||!this.enabled(`scene.${field}`))continue;
-      const value=doc.state.scene[field]?.value;
+      const value=sceneText(doc,field);
       if(typeof value==="string"&&value.trim()){hasValue=true;chips.append(el("span",`lpt-weather-chip lpt-weather-${field}`,value));}
     }
     card.classList.toggle("is-empty",!hasValue);
@@ -567,12 +600,12 @@ export class PhoneView {
     if(c){this.contactPage(section,c);return;}this.selectedContact=null;
     const heading=el("header","lpt-contact-list-header");heading.append(el("h2","lpt-contact-list-title","Contacts"));const add=button("","lpt-add lpt-contact-add lpt-icon-action",()=>this.contactForm(section));add.setAttribute("aria-label","Add contact");add.title="Add contact";add.append(this.contactIcon("addDetail"));heading.append(add);section.append(heading);
     const sorted=[...this.doc!.state.contacts].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));let letter="";
-    for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=c.info??emptyContactInfo(c.name);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles:[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
+    for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=contactInfoFor(this.doc!,c);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles:[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
     if(!sorted.length){section.classList.add("is-empty");this.empty("No contacts yet. Add a contact or let the story establish one.",section);}
     requestAnimationFrame(()=>{if(this.app==="Contacts"&&this.selectedContact===null)this.content.scrollTop=this.contactScroll;});
   }
   private contactPage(parent:HTMLElement,c:Contact):void {
-    const info=c.info??emptyContactInfo(c.name),page=el("section",`lpt-card lpt-contact-page is-open ${info.kind==="Main"?"is-main":"is-npc"}`);parent.append(page);
+    const info=contactInfoFor(this.doc!,c),page=el("section",`lpt-card lpt-contact-page is-open ${info.kind==="Main"?"is-main":"is-npc"}`);parent.append(page);
     const nav=el("header","lpt-contact-nav"),back=button("Back","lpt-button lpt-contact-back",()=>{const backTo=this.contactOrigin;this.selectedContact=null;this.editing=false;if(backTo!=="Contacts")this.navigate(backTo);else this.render();});back.setAttribute("aria-label",`Back to ${this.contactOrigin}`);nav.append(back,button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
     const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");for(const role of [info.kind,...(Array.isArray(c.fields.roles?.value)&&this.enabled("contacts.roles")?c.fields.roles.value:[])])chips.append(el("span","lpt-contact-chip",role));hero.append(chips);if(c.player)hero.append(el("span","lpt-marker","You"));if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
     if(this.doc!.settings.apps.Notes&&this.doc!.state.notes.people.some(n=>!n.resolved&&normalize(n.name)===normalize(c.name))){const inNotes=el("button","lpt-cross-link","In Notes");inNotes.type="button";inNotes.title="View in Notes";inNotes.addEventListener("click",()=>this.navigate("Notes"));hero.append(inNotes);}
@@ -589,7 +622,7 @@ export class PhoneView {
     if(this.editing)return;
     if(!contact&&this.doc!.state.contacts.length>=30){this.setError("Contacts is full (30/30). Delete a contact to make room.");return;}
     let pendingPortrait:string|null|undefined;
-    const info=contact?.info??emptyContactInfo(contact?.name??"");let kindTouched=false;const details=info.details.map(d=>({...d}));const initialDetails=JSON.stringify(info.details.map(d=>({label:d.label.trim(),value:d.value.trim()})));
+    const info=contact?contactInfoFor(this.doc!,contact):emptyContactInfo("");let kindTouched=false;const details=info.details.map(d=>({...d}));const initialDetails=JSON.stringify(info.details.map(d=>({label:d.label.trim(),value:d.value.trim()})));
     const fields:FormField[]=[{key:"name",label:"Name",value:contact?.name??"",required:true,max:100},{key:"kind",label:"Tag",value:info.kind,options:[["Main","Main"],["NPC","NPC"]]},
     ...(this.doc!.settings.apps.Messages?[{key:"phone",label:"Phone",value:info.phone,max:100}]:[]),...(this.doc!.settings.apps.Email?[{key:"email",label:"Email",value:info.email,max:150}]:[]),{key:"relationship",label:"Relationship type",value:info.relationship,max:100},
     ...CONTACT_KEYS.filter(k=>k!=="attire"&&(this.enabled(`contacts.${k}`)||!!contact?.fields[k])&&(!contact?.player||["physical","position"].includes(k))).map(k=>({key:k,label:k==="roles"?"Roles (free labels, for example occupation or affiliation)":FIELD_NAMES[k],value:valueText(contact?.fields[k]),multiline:k==="roles",max:500})),...(this.enabled("contacts.attire")||!!contact?.fields.attire?[{key:"worn",label:"Worn items (one per line)",value:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"worn" in contact.fields.attire.value?contact.fields.attire.value.worn.join("\n"):"",multiline:true},{key:"removed",label:"Removed items (one per line)",value:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"removed" in contact.fields.attire.value?contact.fields.attire.value.removed.join("\n"):"",multiline:true}]:[])];
@@ -724,6 +757,25 @@ export class PhoneView {
         ...(key === "misc" && (!note || v.sendToAI !== note.sendToAI) ? { sendToAI: v.sendToAI } : {}),
       } } }));
   }
+  private calendar():void{
+    const doc=this.doc!,section=el("section","lpt-calendar");this.content.append(section);
+    if(!this.enabled("calendar")){this.empty("Calendar tracking is off. Turn it on in the sidebar's Phone tab.",section);return;}
+    const clock=storyClock(doc),clockText=[clock.date,clock.time].filter(Boolean).join(" · ");
+    section.append(el("p","lpt-calendar-clock lpt-help",clockText?`Story time: ${clockText}`:!doc.settings.apps.Scene||!doc.settings.enabled["scene.date"]&&!doc.settings.enabled["scene.time"]?"Scene date/time tracking is off.":"Story date and time are not established."));
+    const header=el("div","lpt-calendar-header"),entries=doc.state.calendar??[];header.append(el("h2","lpt-section-title","Events and alarms"),el("span","lpt-counter",`${entries.length}/${CALENDAR_CAP}`),button("Add event","lpt-add lpt-calendar-add",()=>this.calendarForm(section)));section.append(header);
+    if(!entries.length)this.empty("No events stated yet. Established plans and alarms appear here, or add one yourself.",section);
+    const list=el("div","lpt-calendar-list");for(const event of [...entries].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.at.index-a.at.index)){
+      const status=alarmStatus(event,clock),card=el("article",`lpt-card lpt-calendar-item${event.completed?" is-completed":""}${event.alarm?" is-alarm":""}${status==="Due in story"?" is-due":""}`);
+      card.append(el("h3","lpt-card-title lpt-calendar-title",event.name));const when=el("div","lpt-calendar-when");when.append(el("span",`lpt-calendar-date${event.date?"":" is-empty"}`,event.date||"Date not stated"),el("span",`lpt-calendar-time${event.time?"":" is-empty"}`,event.time||"Time not stated"));card.append(when,el("span","lpt-calendar-status lpt-marker",status));
+      const controls=el("details","lpt-calendar-protection");controls.append(el("summary","lpt-calendar-protection-title","Locks and restore"));for(const field of CALENDAR_FIELDS)this.fieldControls(controls,{target:"calendar",name:event.name,field},field==="completed"?"Completed":field[0].toUpperCase()+field.slice(1));card.append(controls);
+      const actions=el("div","lpt-actions lpt-calendar-actions");actions.append(button(event.completed?"Mark pending":"Mark done","lpt-button lpt-calendar-complete",()=>{void this.change({edit:{target:"calendar",name:event.name,value:{completed:!event.completed}}});}),button("Edit","lpt-button lpt-calendar-edit",()=>this.calendarForm(card,event)));this.deleteAction(actions,{target:"calendar",name:event.name});card.append(actions);list.append(card);
+    }section.append(list);
+  }
+  private calendarForm(parent:HTMLElement,event?:CalendarEvent):void{
+    this.form(parent,[{key:"name",label:"Event",value:event?.name??"",required:true,max:100},{key:"date",label:"Story date or day (optional)",value:event?.date??"",max:80},{key:"time",label:"Story time (optional)",value:event?.time??"",max:80},{key:"alarm",label:"Story-time alarm",value:String(event?.alarm??false),check:true},{key:"completed",label:"Completed",value:String(event?.completed??false),check:true}],values=>{
+      const patch:Record<string,unknown>={};for(const field of CALENDAR_FIELDS)if(event?values[field]!==event[field]:values[field]!==""&&values[field]!==false)patch[field]=values[field];return {edit:{target:"calendar",name:event?.name??String(values.name),...(event&&values.name!==event.name?{rename:String(values.name)}:{}),value:patch}};
+    });
+  }
   private messages():void{
     const section=el("section","lpt-messages");this.content.append(section);
     if(!this.enabled("messages")){this.selectedText=null;this.content.dataset.thread="false";this.empty("Messages is off. Turn it on in the sidebar's Phone tab.",section);return;}
@@ -748,21 +800,31 @@ export class PhoneView {
     if(thread.key){
       if(!this.prefs.dismissed.includes("Draft hint")){const hint=el("div","lpt-draft-hint"),hide=button("×","lpt-dismiss",()=>{void this.actions.preferences({dismiss:"Draft hint"}).then(p=>{this.receivePreferences(p);hint.remove();}).catch(()=>this.setError("Could not hide the explanation."));});hide.setAttribute("aria-label","Hide draft explanation");hint.append(el("small","lpt-help","Adds to the chat input for you to review. It does not send."),hide);card.append(hint);}
       const form=el("form","lpt-reply"),label=el("label","lpt-reply-label",`Reply to ${thread.name}`),input=el("textarea","lpt-textarea lpt-reply-input");input.rows=1;input.maxLength=3000;input.required=true;input.placeholder="Write a reply";input.value=this.replyDrafts.get(thread.key)??"";label.append(input);const selection=this.replySelections.get(thread.key);if(selection)input.setSelectionRange(selection.start,selection.end);input.addEventListener("select",()=>{if(epoch===this.chatEpoch&&input.isConnected)this.replySelections.set(thread.key,{start:input.selectionStart,end:input.selectionEnd});});
-      const grow=()=>{const bottom=list.scrollHeight-list.clientHeight-list.scrollTop<30;input.rows=1;const css=getComputedStyle(input),height=input.scrollHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);input.rows=Math.min(4,Math.max(1,Math.ceil(height/parseFloat(css.lineHeight))));if(bottom)list.scrollTop=list.scrollHeight;};input.addEventListener("input",()=>{if(epoch!==this.chatEpoch)return;this.replyDrafts.set(thread.key,input.value);grow();});requestAnimationFrame(grow);
-      const add=el("button","lpt-button lpt-add-draft","Add to draft");add.type="submit";const status=el("p","lpt-reply-status lpt-help");status.setAttribute("aria-live","polite");const fallback=el("textarea","lpt-textarea lpt-manual-tag");fallback.readOnly=true;fallback.setAttribute("aria-label","Text tag to copy into the chat input");fallback.value=this.manualDrafts.get(thread.key)??"";fallback.hidden=!fallback.value;form.append(label,add,status,fallback);const emoji=attachEmojiPicker(form,input,status,()=>epoch===this.chatEpoch&&this.doc?.chatId===chatId&&form.isConnected,this.actions.uuid);form.insertBefore(emoji,add);
-      form.addEventListener("submit",event=>{event.preventDefault();if(epoch!==this.chatEpoch||this.doc?.chatId!==chatId||!form.isConnected)return;try{const contact=!thread.group?this.doc?.state.contacts.find(c=>normalize(c.name)===thread.key):undefined;const phone=contact?.info?.phone;const recipient=phone&&contactMatch(this.doc!,phone)===contact?.name?phone:thread.name;const result=this.actions.draft(chatId,recipient,input.value,thread.group?thread.name:undefined);if(result.manual){this.manualDrafts.set(thread.key,result.tag);fallback.value=result.tag;fallback.hidden=false;status.textContent="Copy this tag into the chat input, then review and send it yourself.";fallback.select();}else{this.replyDrafts.delete(thread.key);this.replySelections.delete(thread.key);this.manualDrafts.delete(thread.key);input.value="";grow();fallback.value="";fallback.hidden=true;status.textContent="Added to the chat draft. Review it there.";}}catch(error){status.textContent=error instanceof Error?error.message:"Could not add to draft. Your reply is still here.";}});card.append(form);
+      const counter=el("span","lpt-reply-counter");counter.id=`lpt-reply-counter-${this.actions.uuid()}`;input.setAttribute("aria-describedby",counter.id);counter.title="160 is a guide, not a limit. Replies may still contain up to 3,000 characters.";const updateCounter=()=>{const count=replyCharacters(input.value);counter.textContent=`${count}/${REPLY_TARGET} characters${count>REPLY_TARGET?" · over target":""}`;counter.classList.toggle("is-over",count>REPLY_TARGET);};updateCounter();
+      const grow=()=>{const bottom=list.scrollHeight-list.clientHeight-list.scrollTop<30;input.rows=1;const css=getComputedStyle(input),height=input.scrollHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);input.rows=Math.min(4,Math.max(1,Math.ceil(height/parseFloat(css.lineHeight))));if(bottom)list.scrollTop=list.scrollHeight;};input.addEventListener("input",()=>{if(epoch!==this.chatEpoch)return;this.replyDrafts.set(thread.key,input.value);this.replyFeedback.editing(thread.key);const notice=form.querySelector<HTMLElement>(".lpt-reply-status");if(notice?.textContent==="Message sent")notice.textContent="";updateCounter();grow();});requestAnimationFrame(grow);
+      const add=el("button","lpt-button lpt-add-draft","Add to draft");add.type="submit";const status=el("p","lpt-reply-status lpt-help");status.setAttribute("aria-live","polite");if(this.replyFeedback.confirmed(thread.key))status.textContent="Message sent";const fallback=el("textarea","lpt-textarea lpt-manual-tag");fallback.readOnly=true;fallback.setAttribute("aria-label","Text tag to copy into the chat input");fallback.value=this.manualDrafts.get(thread.key)??"";fallback.hidden=!fallback.value;const feedback=el("div","lpt-reply-feedback");feedback.append(status,counter);form.append(label,add,feedback,fallback);const emoji=attachEmojiPicker(form,input,status,()=>epoch===this.chatEpoch&&this.doc?.chatId===chatId&&form.isConnected,this.actions.uuid);form.insertBefore(emoji,add);
+      form.addEventListener("submit",event=>{event.preventDefault();if(epoch!==this.chatEpoch||this.doc?.chatId!==chatId||!form.isConnected)return;try{const contact=!thread.group?this.doc?.state.contacts.find(c=>normalize(c.name)===thread.key):undefined;const phone=contact?contactInfoFor(this.doc!,contact).phone:undefined;const recipient=phone&&contactMatch(this.doc!,phone)===contact?.name?phone:thread.name;const result=this.actions.draft(chatId,recipient,input.value,thread.group?thread.name:undefined);this.replyFeedback.track(this.doc!,thread.key,input.value,result.tag);if(result.manual){this.manualDrafts.set(thread.key,result.tag);fallback.value=result.tag;fallback.hidden=false;status.textContent="Copy this tag into the chat input, then review and send it yourself.";fallback.select();}else{this.replyDrafts.delete(thread.key);this.replySelections.delete(thread.key);this.manualDrafts.delete(thread.key);input.value="";updateCounter();grow();fallback.value="";fallback.hidden=true;status.textContent="Added to the chat draft. Review it there.";}}catch(error){status.textContent=error instanceof Error?error.message:"Could not add to draft. Your reply is still here.";}});card.append(form);
     }
     parent.append(card);
   }
   private unreadBadge(key: string): HTMLElement { const badge = el("span", "lpt-unread-badge"); badge.dataset.unreadFor = key; badge.hidden = true; return badge; }
   private refreshBadges(): void {
-    const counts = new Map(conversations(this.doc?.state.messages ?? [], this.reads).map(t => [t.key, t.unread]));
-    for (const badge of Array.from(this.root.querySelectorAll<HTMLElement>(".lpt-unread-badge"))) {
-      const special=badge.dataset.unreadFor;const activityCount=special==="@calls"?this.doc?.state.calls.filter(c=>c.direction==="missed"&&activityUnread(c,this.reads.seen)).length:special==="@email"?this.doc?.state.emails.filter(e=>e.direction==="incoming"&&activityUnread(e,this.reads.seen)).length:undefined;
-      const count = activityCount!==undefined?((special==="@calls"?this.enabled("calls"):this.enabled("email"))?activityCount:0):!this.enabled("messages") ? 0 : badge.dataset.unreadFor === "*" ? [...counts.values()].reduce((a,b) => a+b,0) : counts.get(badge.dataset.unreadFor ?? "") ?? 0;
-      badge.hidden = !count; badge.textContent = String(count); badge.setAttribute("aria-label", `${count} unread ${special==="@calls"?"missed calls":special==="@email"?"emails":"texts"}`);
+    const counts=phoneCounts(this.doc,this.reads);
+    for(const badge of Array.from(this.root.querySelectorAll<HTMLElement>(".lpt-unread-badge"))){
+      const key=badge.dataset.unreadFor;
+      const count=key==="@calendar"?counts.alarms:key==="@calls"?counts.calls:key==="@email"?counts.emails:key==="*"?counts.texts:counts.threads.get(key??"")??0;
+      badge.hidden=!count;badge.textContent=String(count);badge.setAttribute("aria-label",key==="@calendar"?`${count} alarms due`:`${count} unread ${key==="@calls"?"missed calls":key==="@email"?"emails":"texts"}`);
     }
+    // Keep a fixed set of nodes, including while closed. Never build app screens here.
+    const time=counts.time,messages=counts.texts?`${counts.texts} new message${counts.texts===1?"":"s"}`:"",calls=counts.calls?`${counts.calls} missed call${counts.calls===1?"":"s"}`:"";
+    for(const [node,text] of [[this.outerTime,time],[this.outerMessageLabel,messages],[this.outerCallLabel,calls]] as const)if(node.textContent!==text)node.textContent=text;
+    this.outerTime.hidden=!time;this.outerMessages.hidden=!messages;this.outerCalls.hidden=!calls;
+    this.outer.hidden=!time&&!messages&&!calls;this.launcher.classList.toggle("has-outer-display",!this.outer.hidden);
+    const summary=[time,messages,calls].filter(Boolean).join("; ");
+    this.launcher.title=summary?`Open phone: ${summary}`:"Open phone";
+    if(summary)this.launcher.setAttribute("aria-description",summary);else this.launcher.removeAttribute("aria-description");
   }
+
   private markVisibleConversation(): void {
     if (!this.doc || !this.openState || this.app !== "Messages" || this.selectedText === null || !this.enabled("messages") || document.visibilityState === "hidden") return;
     const visibleCard = Array.from(this.content.querySelectorAll<HTMLElement>(".lpt-thread")).find(c => c.dataset.conversation === this.selectedText);

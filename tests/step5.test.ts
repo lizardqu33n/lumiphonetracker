@@ -110,8 +110,8 @@ describe("player-phone recipient filtering",()=>{
   const {transformTags}=await import("../src/tags");expect(transformTags(content,"strip")).toBe("");expect(transformTags(content,"display")).toBe(content); // The existing frontend removeFromMessage interceptor removes canonical tags.
  });
  test("phone_format adds exactly one short routing rule, only while Messages is active",async()=>{
-  const {formatMacro}=await import("../src/phone-macros");const d=emptyDocument("a");expect(formatMacro(d)).toContain("Tag only texts sent to the player; NPC-to-NPC texts stay in narration without tags.");
-  d.settings.aiPlayerTexts=true;expect(formatMacro(d)).toContain("Tag only texts to the player or actual player-sent texts; NPC-to-NPC texts stay in narration without tags.");
+  const {formatMacro}=await import("../src/phone-macros");const d=emptyDocument("a");expect(formatMacro(d)).toContain("keep NPC-to-NPC texts in narration without tags.");expect(formatMacro(d)).toContain("NEVER write texts from the player");
+  d.settings.aiPlayerTexts=true;expect(formatMacro(d)).toContain("Tag player texts only when actually sent in the story");expect(formatMacro(d)).toContain("keep NPC-to-NPC texts in narration without tags.");
   d.settings.apps.Messages=false;expect(formatMacro(d)).not.toContain("NPC-to-NPC texts");
  });
 });

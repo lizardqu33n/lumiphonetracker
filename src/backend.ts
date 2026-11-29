@@ -160,7 +160,6 @@ spindle.onFrontendMessage((payload, userId) => {
   if(isRecord(payload) && ["phone_connections","phone_refresh","phone_helper_now"].includes(String(payload.type)) && typeof payload.requestId==="string" && payload.requestId.length<=100 && typeof payload.chatId==="string" && payload.chatId.length<=256) {
     void(async()=>{
       requireReadPermissions();
-      await store.settingsPreview(userId,payload.chatId as string);
       if(payload.type==="phone_connections") {
         const doc=await store.settingsPreview(userId,payload.chatId as string);
         const available=doc.trackingEnabled!==false&&spindle.permissions.has("generation");
@@ -225,10 +224,11 @@ spindle.onFrontendMessage((payload, userId) => {
     stage="chat.metadata";
     const chatName=(await spindle.chats.get(chatId,userId))?.name??"";
     stage="frontend.notify";
-    spindle.sendToFrontend({ type: "phone_snapshot", requestId, chatId, chatName, snapshot:phoneSnapshot(snapshot,userId), reads:snapshotReads(reads,phoneSnapshot(snapshot,userId)), helperBusy:false }, userId);
+    const viewSnapshot = phoneSnapshot(snapshot, userId);
+    spindle.sendToFrontend({ type: "phone_snapshot", requestId, chatId, chatName, snapshot: viewSnapshot, reads: snapshotReads(reads, viewSnapshot), helperBusy: false }, userId);
   })().catch(error => {
     const reason = error instanceof Error ? error.message : "";
-    const known = ["Invalid contact details", "Reopen this contact.", "Outgoing player entries need", "This app is full.", "An account with that name", "The tracker changed.", "The story changed.", "This section is full.", "Contacts is full", "Locations is full", "A contact with that name", "A place with that name", "A note with that name"];
+    const known = ["Invalid contact details", "Reopen this contact.", "Reopen the contact before changing its portrait.", "Portrait storage is full.", "That name is a merged alias.", "Turn on the tracker for this chat first.", "Outgoing player entries need", "This app is full.", "An account with that name", "An event with that name already exists.", "The tracker changed.", "The story changed.", "This section is full.", "Contacts is full", "Locations is full", "A contact with that name", "A place with that name", "A note with that name"];
     const message = known.some(s => reason.startsWith(s)) ? reason : "Could not save or open this chat. Check extension permissions and try again.";
     const conflict = failureDetails(error).category.startsWith("conflict.");
     logFailure(warn,{operation:stage,event:String(payload.type),outcome:committed?"update-committed":"operation-not-completed"},error);

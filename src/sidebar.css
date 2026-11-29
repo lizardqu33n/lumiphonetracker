@@ -218,3 +218,64 @@
   .lpt-store-button {position:relative;}
   .lpt-store-button::after {content:"";position:absolute;inset:-8px 0;}
 }
+
+/* Readability & declutter layer: larger type, inline rows, fixed checkbox grid, Lumiverse-style prompt blocks. */
+.lpt-sidebar {
+  --lpt-side-font-size:13.5px;
+  --lpt-side-scope-size:11.5px;
+  --lpt-side-gap:7px;
+  --lpt-side-space:10px;
+  line-height:1.45;
+}
+.lpt-side-heading {font-size:15.5px;}
+.lpt-side-chat,.lpt-side-help,.lpt-side-status,.lpt-setup-hint,.lpt-setup-source,.lpt-setup-status,.lpt-setup-cost,.lpt-style-file-status,.lpt-wording-count,.lpt-wording-warning,.lpt-personal-status {font-size:12px;line-height:1.4;}
+.lpt-store-name {font-size:12px;}
+.lpt-side-legend {font-size:13px;padding:2px 0 4px;}
+.lpt-toggle-chip {min-height:30px;padding:4px 10px;font-size:12.5px;gap:6px;}
+.lpt-side-checkbox {width:14px;height:14px;}
+.lpt-side-setting:has(.lpt-side-number),.lpt-personal-label,.lpt-style-upload {font-size:12.5px;}
+.lpt-side-number,.lpt-helper-source,.lpt-helper-connection,.lpt-personal-input,.lpt-personal-select,.lpt-fake-domain,.lpt-weather-unit {min-height:34px;padding:5px 9px;font-size:13px;}
+.lpt-personal-button,.lpt-setup-button {min-height:32px;padding:5px 12px;font-size:12.5px;}
+.lpt-personal-button.is-subtle {background:var(--lpt-side-surface);color:var(--lpt-side-text);border-color:var(--lpt-side-border-strong);box-shadow:none;}
+.lpt-personal-button.is-subtle:hover:not(:disabled) {background:var(--lpt-side-hover);}
+.lpt-personal-select-row {flex-wrap:nowrap;align-items:center;gap:6px;}
+.lpt-personal-select-row > .lpt-personal-select {flex:1 1 0;width:auto;min-width:0;}
+.lpt-personal-select-row > .lpt-personal-button {flex:none;white-space:nowrap;}
+.lpt-personal-check {margin-top:2px;}
+.lpt-personal-check .lpt-side-label {gap:2px;}
+.lpt-weather-unit-label {flex-direction:row;align-items:center;gap:8px;flex-basis:100%;margin-top:2px;font-size:12.5px;}
+.lpt-setup-group-head {display:flex;align-items:center;justify-content:space-between;flex-basis:100%;gap:8px;}
+.lpt-setup-group-head .lpt-side-legend {padding:0;margin:0;}
+.lpt-setup-group-actions {display:flex;flex-basis:auto;gap:4px;margin:0;}
+.lpt-setup-link {margin:0;min-height:24px;padding:2px 8px;border:1px solid var(--lpt-side-border);border-radius:999px;background:transparent;color:var(--lpt-side-muted);font-size:11.5px;font-weight:500;}
+.lpt-setup-link:hover:not(:disabled) {background:var(--lpt-side-hover);color:var(--lpt-side-text);border-color:var(--lpt-side-border-strong);}
+.lpt-side-css-summary {min-height:36px;padding:4px 8px;border:1px solid var(--lpt-side-border);border-radius:8px;background:var(--lpt-side-surface);font-size:13px;justify-content:space-between;list-style:none;}
+.lpt-side-css-summary::-webkit-details-marker {display:none;}
+.lpt-side-css-summary::after {content:"";flex:none;width:6px;height:6px;margin-left:6px;border-right:1.5px solid var(--lpt-side-muted);border-bottom:1.5px solid var(--lpt-side-muted);transform:rotate(-45deg);transition:transform 140ms ease;}
+details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-color:var(--lpt-side-btn-bg);}
+.lpt-wording > summary::before {content:none;}
+.lpt-wording {margin-top:6px;}
+.lpt-wording-mode {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;margin:6px 0;border:1px solid var(--lpt-side-border);border-radius:10px;background:var(--lpt-side-surface);}
+.lpt-wording-tab {min-height:30px;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--lpt-side-muted);font-size:12.5px;cursor:pointer;transition:background-color 120ms ease,color 120ms ease;}
+.lpt-wording-tab:hover {color:var(--lpt-side-text);background:var(--lpt-side-hover);}
+.lpt-wording-tab.is-active {background:var(--lpt-side-btn-bg);color:var(--lpt-side-btn-text);font-weight:600;}
+.lpt-wording-blocks {display:flex;flex-direction:column;gap:6px;margin:6px 0;}
+.lpt-wording-block {border:1px solid var(--lpt-side-border);border-radius:10px;background:var(--lpt-side-surface);overflow:hidden;transition:border-color 120ms ease;}
+.lpt-wording-block.is-open {border-color:var(--lpt-side-border-strong);}
+.lpt-wording-block.is-off {opacity:.72;}
+.lpt-wording-block-head {display:flex;align-items:center;gap:8px;padding:8px 10px;}
+.lpt-wording-block-info {flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.lpt-wording-block-title-row {display:flex;align-items:center;gap:6px;}
+.lpt-wording-block-title {font-family:var(--lpt-side-ui-font);font-size:13px;font-weight:600;color:var(--lpt-side-text);}
+.lpt-wording-block-badge {font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--lpt-side-border-strong);color:var(--lpt-side-muted);}
+.lpt-wording-block-preview {font-size:12px;color:var(--lpt-side-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lpt-wording-block-edit {flex:none;min-height:28px;padding:3px 10px;border:1px solid var(--lpt-side-border-strong);border-radius:999px;background:transparent;color:var(--lpt-side-btn-hover-bg);font-size:12px;cursor:pointer;}
+.lpt-wording-block-edit:hover {background:var(--lpt-side-hover);}
+.lpt-wording-block.is-open .lpt-wording-block-edit {background:var(--lpt-side-btn-bg);color:var(--lpt-side-btn-text);border-color:var(--lpt-side-outline);}
+.lpt-wording-block-drawer {padding:0 10px 10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--lpt-side-border);}
+.lpt-wording-block-drawer .lpt-side-help {margin:6px 0 0;}
+.lpt-wording-block-editor {width:100%;min-height:92px;margin-top:8px;padding:7px 9px;border:1px solid var(--lpt-side-border-strong);border-radius:8px;background:var(--lpt-side-bg);color:var(--lpt-side-text);font-size:13px;line-height:1.45;resize:vertical;}
+.lpt-wording-block-reset {align-self:flex-start;min-height:26px;padding:2px 9px;border:1px solid var(--lpt-side-border-strong);border-radius:999px;background:transparent;color:var(--lpt-side-muted);font-size:11.5px;cursor:pointer;}
+.lpt-wording-block-reset:hover {color:var(--lpt-side-text);background:var(--lpt-side-hover);}
+.lpt-wording-editor {min-height:170px;font-size:13px;line-height:1.45;}
+.lpt-wording-preview {font-size:12px;line-height:1.45;}

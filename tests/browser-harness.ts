@@ -1,3 +1,4 @@
+import {outerMemory} from "./outer-memory";
 import {APP_IMAGES} from "../src/app-icons";
 import {ACTION_IMAGES} from "../src/action-images";
 import {FIELD_ICONS} from "../src/field-icons";
@@ -152,6 +153,7 @@ const fixturePast = (chat:string):StoryRow=>({id:`${chat}-past`,chat_id:chat,ind
   content:"Bea and Player meet at the Station. Lantern Cafe is their next meeting place.<phone-state>\nloc: Station\npresent: Bea; Player\nc: Bea | roles=Station keeper | phys=Unhurt\np: Lantern Cafe | Meeting place | East of Station\n</phone-state>"});
 function start() { cleanup = setup(ctx as never); }
 const api = {
+  outerMemory,
   croppedArt(){return {report:cropReport,groups:{"app-icons.ts":APP_IMAGES,"action-images.ts":ACTION_IMAGES,"field-icons.ts":FIELD_ICONS,"ui-icons.ts":UI_ICONS,"contact-icons.ts":CONTACT_ICONS,"weather-icons.ts":WEATHER_ICONS,"emoji-assets.ts":EMOJI_IMAGES,"launcher-icon.ts":{launcher:LAUNCHER_ICON}}};},
 
   optimizedArt(){return {report:optimizedAssetReport,groups:{"emoji-assets.ts":EMOJI_IMAGES,"weather-icons.ts":WEATHER_ICONS,"contact-icons.ts":CONTACT_ICONS}};},
