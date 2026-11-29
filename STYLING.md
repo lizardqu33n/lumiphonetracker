@@ -1197,3 +1197,41 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `.lpt-wording-block-reset` | Reset section action. |
 | `.lpt-setup-group-head` | Setup field-group heading/actions row. |
 | `.lpt-setup-link` | Compact Select all/Clear all action. |
+
+# Inferred marker badge
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-inferred-badge` | Small badge rendered beside inferred contact field values instead of inline `~ inferred` text. |
+
+# Contact badges and attire groups
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `--lpt-badge-bg` | `--lpt-contact-surface` / `--lpt-card-bg` | Base badge background. |
+| `--lpt-badge-text` | `--lpt-contact-text` / `--lpt-text` | Badge text color. |
+| `--lpt-badge-border` | `--lpt-pixel-border` / `--lpt-border` | Badge border color. |
+| `--lpt-badge-radius` | `5px` | Badge corner radius. |
+| `--lpt-badge-max-width` | `100%` | Maximum badge width so long phrases or tokens wrap without overflowing. |
+| `--lpt-badge-toggle-size` | `44px` | Minimum tap target for the `+N` / `Show less` inline toggle button. |
+| `--lpt-badge-roles` | Tint derived from `--lpt-tint-contacts` | Background tint for role badges. |
+| `--lpt-badge-physical` | Tint derived from `--lpt-tint-notes` | Background tint for physical status badges. |
+| `--lpt-badge-mood` | Tint derived from `--lpt-tint-weather` | Background tint for mood badges. |
+| `--lpt-badge-worn` | Tint derived from `--lpt-tint-scene` | Background tint for worn attire badges. |
+| `--lpt-badge-removed` | Tint derived from `--lpt-tint-locations` | Background tint for removed attire badges (dashed border). |
+| `--lpt-badge-appearance` | Tint derived from `--lpt-tint-messages` | Background tint for appearance extra-field badges. |
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-badge-list` | Wrapping flex container for contact field badges. |
+| `.lpt-badge` | Individual badge pill (`.lpt-badge-roles`, `.lpt-badge-physical`, `.lpt-badge-mood`, `.lpt-badge-worn`, `.lpt-badge-removed`). |
+| `.lpt-badge-more` | Keyboard-accessible `+N` / `Show less` inline expand button. |
+| `.lpt-attire-groups` / `.lpt-attire-group` / `.lpt-attire-group-label` | Labeled `Worn` and `Removed` attire badge groups on contact detail cards. |
+
+# Contact edit Add field dropdown
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-contact-dynamic-fields` / `.lpt-contact-field-head` / `.lpt-contact-field-remove` | Dynamic populated contact field rows with per-field Remove buttons. |
+| `.lpt-add-field-wrap` / `.lpt-add-field-menu` / `.lpt-add-field-option` / `.lpt-add-field-divider` | Dropdown menu opened by the `+` button on the contact edit form. |
+| `.lpt-note-contact-extras` / `.lpt-note-extra-row` / `.lpt-note-extra-value` | Display-only linked contact extra fields shown inside `People to remember` notes. |

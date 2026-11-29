@@ -7,7 +7,7 @@ import { composeWording, templateFromLines } from "./wording";
 import { activityUnread } from "./activity";
 import type { MacroDefinitionDTO, MacroInvocationContextDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { effectiveDocument, CONTACT_KEYS, SCENE_KEYS, SECTIONS, normalize, type Cell, type Contact, type Document } from "./model";
-import { isRecord } from "./shared";
+import { cleanStoredText, cleanStoredValue, isRecord } from "./shared";
 
 export const MACRO_NAMES = ["phone_format", "phone_state", "phone_rules", "phone_scene", "phone_contacts", "phone_weather", "phone_locations", "phone_notes", "phone_messages", "phone_calls", "phone_email", "phone_bank"] as const;
 export type PhoneMacro = typeof MACRO_NAMES[number];
@@ -30,10 +30,8 @@ const safe = (text: string) => text.replaceAll("{{", "{ {").replaceAll("}}", "} 
 const clip = (text: string, n = 180) => {const value=safe(text);return value.length>n?value.slice(0,n-1)+"…":value;};
 function cellText(cell: Cell | undefined, limit = 220): string {
   if (!cell) return "";
-  const value = cell.value;
-  let text = typeof value === "string" ? value : Array.isArray(value) ? value.join(" / ") :
-    "name" in value ? [value.name, ...value.wider].join(", ") : `Worn: ${value.worn.join(" / ") || "none"}; Removed: ${value.removed.join(" / ") || "none"}`;
-  text = clip(text, limit); return text + (cell.by === "user" ? " [edited by you]" : cell.inferred ? " [inferred]" : "");
+  const text = clip(cleanStoredValue(cell.value, "macro"), limit);
+  return text + (cell.by === "user" ? " [edited by you]" : cell.inferred ? " [inferred]" : "");
 }
 const fieldStatus=(doc:Document,r:FieldRef)=>doc.fieldLocks?.[fieldKey(r)]?" [locked]":doc.state.userVersions?.[fieldKey(r)]?" [user-edited]":"";
 const recordStatus=(doc:Document,ref:Omit<FieldRef,"field">,fields:string[])=>{const locked=fields.filter(field=>doc.fieldLocks?.[fieldKey({...ref,field})]),edited=fields.filter(field=>!locked.includes(field)&&doc.state.userVersions?.[fieldKey({...ref,field})]);return (locked.length?` [locked: ${locked.join("/")}]`:"")+(edited.length?` [user-edited: ${edited.join("/")}]`:"");};
@@ -110,7 +108,7 @@ function linkedNoteParts(doc:Document,note:{name:string;detail:string;context:st
  if(inScene)for(const key of CONTACT_KEYS){
    if(!doc.settings.enabled[`contacts.${key}`]||contact.player&&!["physical","position","attire"].includes(key))continue;
    const cell=contact.fields[key];if(!cell)continue;
-   const value=cell.value;if(typeof value==="string"&&safe(value)===value&&value.length<=24)known.add(normalize(value));else if(Array.isArray(value)&&value.join(" / ").length<=24)for(const v of value)if(safe(v)===v)known.add(normalize(v));
+   const value=cell.value;if(typeof value==="string"){const c=cleanStoredText(value);if(safe(c)===c&&c.length<=24)known.add(normalize(c));}else if(Array.isArray(value)){const cleaned=value.map(cleanStoredText).filter(Boolean);if(cleaned.join(" / ").length<=24)for(const v of cleaned)if(safe(v)===v)known.add(normalize(v));}
  }
  // Only omit whole, exact facts already included in the contact record. Keep
  // distinctive note context and keep the saved note itself unchanged.
@@ -178,12 +176,13 @@ export function trackerInstructions(doc: Document, helper=false): string[] {
   if(s.enabled["weather.alert"])lines.push('weather_alert: stated alert, or ended ~ "exact quote that the alert ended"');
   if(WEATHER_KEYS.some(field=>s.enabled[WEATHER_SWITCHES[field]]))lines.push("Weather records only conditions established in narration: condition is the sky/weather state, temperature is the exact stated figure, weather_description is a brief atmospheric detail, and weather_alert is an active warning (or ended with a quote when lifted).");
   const parts:string[]=[];
-  for(const [key,part] of [["roles","roles=role; role"],["physical","phys=state"],["mood","mood=mood"],["position","pos=position"],["attire","worn=item; item | off=item; item"],["thoughts","thoughts=brief thought"]] as const)
+  for(const [key,part] of [["roles","roles=role; role"],["physical","phys=state; state"],["mood","mood=mood; mood"],["position","pos=position"],["attire","worn=item; item | off=item; item"],["thoughts","thoughts=brief thought"]] as const)
     if(s.enabled[`contacts.${key}`])parts.push(part);
   if(parts.length) {
     lines.push(`c: Name | ${parts.join(" | ")}`);
-    lines.push("Contacts tracks named or recurring characters who are currently in present (keep unnamed/one-off background NPCs in present only; never drop off-screen contacts). Put occupation/affiliation in roles, visible body/health state in phys (max 12 words), emotion in mood (NPCs only, max 12 words), posture/spot in pos (max 12 words), clothing/gear in worn and off (max 6 words/item; send both lists together, never both blank), and a brief inner thought in thoughts (NPCs only).");
-    lines.push("For the player character, update phys, pos, and attire only. Phone, email, relationship, and custom contact details are confirmed by the user or setup wizard only; never invent or change them.");
+    lines.push("Contacts tracks named or recurring characters in present (unnamed/one-off NPCs stay in present only; never drop off-screen contacts). Put occupation/affiliation in roles, body/health in phys, emotion in mood (NPCs only), posture/spot in pos (<=12w), clothing/gear in worn+off (<=6w/item; send both, never both blank), inner thought in thoughts (NPCs only). Tag fields (roles/phys/mood): <=3 \"; \"-separated items, <=4w each (mood <=3w).");
+    lines.push("Optional NPC extras (stated only): age (0-999), pronouns, species, appearance (<=3 \"; \" items), birthday, hometown.");
+    lines.push("Player: phys, pos, attire only. Phone, email, relationship, and custom details are user/wizard-only.");
     lines.push(s.inferMissing?'For EMPTY NPC contact fields only, one concrete value may end with " ~ inferred"; never re-infer populated fields.':"Never infer missing contact values.");
   }
   if(s.enabled.locations){

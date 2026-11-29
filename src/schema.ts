@@ -3,7 +3,7 @@ import { WEATHER_DETAILS, temperatureParts, validateCondition, validWeatherText 
 import { validateActivity, validateEmail } from "./activity";
 import { parseShorthand, usablePatch } from "./shorthand";
 import { isRecord, normalSpaces } from "./shared";
-import { CONTACT_KEYS, SCENE_KEYS, SECTIONS, emptyPatch, type Change, type Patch, type NotePatch, type Value } from "./model";
+import { ALL_CONTACT_KEYS, CONTACT_KEYS, SCENE_KEYS, SECTIONS, emptyPatch, type Change, type Patch, type NotePatch, type Value } from "./model";
 import { decodeEntities, parseAttributes, scanTags, transformTags } from "./tags";
 import type { TextData } from "./model";
 
@@ -37,7 +37,11 @@ export function change(key: string, raw: unknown): Change | undefined {
     keys(value, ["name", "wider"]);
     if (!named(value.name) || (value.wider !== undefined && !list(value.wider))) throw new Error("Invalid place");
     value = { name: value.name.trim(), wider: value.wider ?? [] };
-  } else if (["present", "roles"].includes(key)) {
+  } else if (key === "age") {
+    const rawAge = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+    if (!/^\d{1,3}$/.test(rawAge)) throw new Error("Invalid age");
+    value = String(Number(rawAge));
+  } else if (["present", "roles", "appearance"].includes(key)) {
     if (!list(value)) throw new Error("Invalid list");
     value = [...new Set(value.flatMap(x => key === "present" ? x.split(/;\s*/u) : [x]).map(x => x.trim()))];
     if (!list(value)) throw Error("Invalid list");
@@ -85,7 +89,7 @@ export function validateExpanded(input: unknown): Patch {
     const value = change(key, input[key]);
     if (value) (patch.weatherDetails ??= {})[key] = value;
   }
-  for (const [key, allowed] of [["contacts", ["name", ...CONTACT_KEYS]], ["locations", ["name", "description", "relation", "evidence"]]] as const) {
+  for (const [key, allowed] of [["contacts", ["name", ...ALL_CONTACT_KEYS]], ["locations", ["name", "description", "relation", "evidence"]]] as const) {
     const entries = input[key]; if (entries === undefined || entries === null) continue;
     if (!Array.isArray(entries)) throw new Error("Invalid entries");
     for (const entry of entries) {
@@ -94,7 +98,7 @@ export function validateExpanded(input: unknown): Patch {
       if (key === "contacts") {
         if (entry.name.includes(";")) continue;
         const fields: Patch["contacts"][number]["fields"] = {};
-        for (const field of CONTACT_KEYS) if (entry[field] !== undefined) {
+        for (const field of ALL_CONTACT_KEYS) if (entry[field] !== undefined) {
           const c = change(field, entry[field]);
           const concrete = (v: Value): boolean => {
             const words = typeof v === "string" ? v.toLocaleLowerCase().split(" ") : [];

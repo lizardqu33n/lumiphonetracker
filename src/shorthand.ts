@@ -1,5 +1,5 @@
 import {calendarLine} from "./calendar";
-import { normalSpaces } from "./shared";
+import { normalSpaces, stripInferredMarker } from "./shared";
 import { WEATHER_DETAILS } from "./weather-fields";
 import { emptyPatch, normalize, type Patch, type Change, type Value } from "./model";
 import type { ParseIssue } from "./schema";
@@ -18,18 +18,36 @@ function list(s:string,n?:number):string[] {
   if (!s.trim()) return [];
   return normalSpaces(s).split(/;\s*/u).map(v=>n?bounded(v,n):text(v,100));
 }
+const SUFFIX_START = /(?:\s+~\s+|\s*~\s*(?=inferred(?:\s|$|~)|"))/iu;
+function readQuotedSuffix(raw:string,start:number):{ quote:string; next:number } {
+  let i=start+1;
+  while(i<raw.length){if(raw[i]==="\\"){i+=2;continue;}if(raw[i]==='"'){const q:unknown=JSON.parse(raw.slice(start,i+1));if(typeof q!=="string"||q.length<3||q.length>800||/[\r\n<\u0000]/u.test(q)||q.includes(" | "))throw new Error("quote");return {quote:q,next:i+1};}i++;}
+  throw new Error("quote");
+}
 function marked(raw:string):{ value:string;evidence?:string;inferred?:boolean } {
-  const chunks=raw.split(" ~ ");const value=chunks.shift()!.trim();let evidence:string|undefined;let inferred=false;
-  for(const suffix of chunks) {
-    if(suffix==="inferred"&&!inferred){inferred=true;continue;}
-    if(evidence!==undefined)throw new Error("suffix");
-    const q:unknown=JSON.parse(suffix);if(typeof q!=="string"||q.length<3||q.length>800||/[\r\n<\u0000]/u.test(q)||q.includes(" | "))throw new Error("quote");evidence=q;
+  const hit=SUFFIX_START.exec(raw);
+  if(!hit)return {value:raw.trim()};
+  const value=raw.slice(0,hit.index).trim();let pos=hit.index+hit[0].length;let evidence:string|undefined;let inferred=false;
+  while(pos<raw.length) {
+    while(pos<raw.length&&/\s/u.test(raw[pos]))pos++;
+    const rest=raw.slice(pos);
+    if(/^inferred(?=\s|$|~)/iu.test(rest)){if(inferred)throw new Error("suffix");inferred=true;pos+=8;}
+    else if(raw[pos]==='"'){if(evidence!==undefined)throw new Error("suffix");const parsed=readQuotedSuffix(raw,pos);evidence=parsed.quote;pos=parsed.next;}
+    else throw new Error("quote");
+    while(pos<raw.length&&/\s/u.test(raw[pos]))pos++;
+    if(pos<raw.length){if(raw[pos]!=="~")throw new Error("suffix");pos++;}
   }
   return {value,...(evidence?{evidence}:{}),...(inferred?{inferred:true}:{})};
 }
+function listMarked(s:string,n?:number):{ items:string[]; inferred:boolean } {
+  if(!s.trim())return {items:[],inferred:false};
+  let inferred=false;
+  const items=normalSpaces(s).split(/;\s*/u).map(raw=>{const stripped=stripInferredMarker(raw);if(stripped.inferred)inferred=true;return n?bounded(stripped.text,n):text(stripped.text,100);});
+  return {items,inferred};
+}
 const wrap=(value:unknown,m:{evidence?:string;inferred?:boolean})=>m.evidence||m.inferred?{value,...(m.evidence?{evidence:m.evidence}:{}),...(m.inferred?{inferred:true}:{})}:value;
 const aliases:Record<string,string>={event:"calendar",event_done:"calendar",call:"calls",bank:"bank",tx:"transactions",loc:"location",condition:"weather",c:"contacts",p:"locations",done:"plots"};
-const fields:Record<string,string>={roles:"roles",phys:"physical",mood:"mood",pos:"position",thoughts:"thoughts"};
+const fields:Record<string,string>={roles:"roles",phys:"physical",mood:"mood",pos:"position",thoughts:"thoughts",age:"age",pronouns:"pronouns",species:"species",appearance:"appearance",birthday:"birthday",hometown:"hometown"};
 const allowed=["loc","time","date","season","weather","condition",...WEATHER_DETAILS,"present","c","p","people","items","rules","plots","done","call","bank","tx","event","event_done"];
 
 export function parseShorthand(body:string,validate:(value:unknown)=>Patch):{patch:Patch|null;invalidFields:string[];issues:ParseIssue[]} {
@@ -41,8 +59,8 @@ export function parseShorthand(body:string,validate:(value:unknown)=>Patch):{pat
     const colon=row.raw.indexOf(":");const key=row.raw.slice(0,colon).trim();const field=aliases[key]??key;
     if(colon<1||!allowed.includes(key)) {issues.push({line:row.line,field:"(unknown)",reason:"unknown or forbidden field"});continue;}
     const raw=row.raw.slice(colon+1).trim();
-    const name=raw.split(" | ")[0].split(" ~ ")[0].trim();
-    const keyText=["call","tx"].includes(key)?raw.split(" ~ ")[0].split(" | ").map(normalize).join(" | "):normalize(name);
+    const name=raw.split(" | ")[0].split(SUFFIX_START)[0].trim();
+    const keyText=["call","tx"].includes(key)?raw.split(SUFFIX_START)[0].split(" | ").map(normalize).join(" | "):normalize(name);
     const id=["c","p","people","items","rules","plots","done","call","bank","tx","event","event_done"].includes(key)?`${field}:${keyText}`:field;
     groups.set(id,[...groups.get(id)??[],{raw,key,line:row.line}]);
   }
@@ -70,14 +88,16 @@ export function parseShorthand(body:string,validate:(value:unknown)=>Patch):{pat
           if(eq<1||seen.has(k)||![...Object.keys(fields),"worn","off"].includes(k))throw new Error("field");seen.add(k);
           const m=marked(part.slice(eq+1));
           if(k==="worn"||k==="off") {attire[k]=m;continue;}
-          const f=fields[k];const value=f==="roles"?list(m.value):["physical","position","mood"].includes(f)?bounded(m.value,12):text(m.value);
-          c[f]=wrap(value,m);
+          const f=fields[k];
+          if(f==="roles"||f==="appearance"){const lm=listMarked(m.value,f==="appearance"?12:undefined);c[f]=wrap(lm.items,{...m,...(lm.inferred?{inferred:true}:{})});}
+          else if(f==="age"){const a=m.value.trim();if(!/^\d{1,3}$/.test(a))throw new Error("age");c[f]=wrap(String(Number(a)),m);}
+          else {const value=["physical","position","mood","pronouns","species","birthday","hometown"].includes(f)?bounded(m.value,12):text(m.value);c[f]=wrap(value,m);}
         }
         if(attire.worn||attire.off) {
           if(!attire.worn||!attire.off)throw new Error("partial attire");
-          const worn=list(attire.worn.value,6),removed=list(attire.off.value,6);if(!worn.length&&!removed.length)throw new Error("empty attire");
+          const wornM=listMarked(attire.worn.value,6),removedM=listMarked(attire.off.value,6);const worn=wornM.items,removed=removedM.items;if(!worn.length&&!removed.length)throw new Error("empty attire");
           const quotes=[attire.worn.evidence,attire.off.evidence].filter(Boolean);if(new Set(quotes).size>1)throw new Error("quotes");
-          c.attire=wrap({worn,removed},{evidence:quotes[0],inferred:attire.worn.inferred||attire.off.inferred});
+          c.attire=wrap({worn,removed},{evidence:quotes[0],inferred:attire.worn.inferred||attire.off.inferred||wornM.inferred||removedM.inferred});
         }
         data.contacts=[c];
       } else {

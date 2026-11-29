@@ -288,7 +288,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
    ========================================================================== */
 .lpt-sidebar {
   --lpt-side-pixel-font: "LPT Pixelify Sans", "Verdana", sans-serif;
-  --lpt-side-body-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lpt-side-body-font: "LPT Sour Gummy", "Verdana", sans-serif;
   --lpt-side-bg: color-mix(in srgb, var(--lumiverse-fill, #14101c) 96%, var(--lumiverse-accent, #d2aef6) 4%);
   --lpt-side-surface: color-mix(in srgb, var(--lumiverse-fill-subtle, #1c1627) 94%, var(--lumiverse-accent, #d2aef6) 6%);
   --lpt-side-inner: color-mix(in srgb, var(--lpt-side-bg) 72%, var(--lpt-side-surface) 28%);
@@ -859,4 +859,10 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   overflow-wrap: normal;
   word-break: normal;
   font-size: 11.5px;
+}
+
+/* Readable Sour Gummy tabular numbers in sidebar inputs & badges */
+.lpt-side-number, .lpt-group-count, .lpt-wording-count {
+  font-family: var(--lpt-side-body-font);
+  font-variant-numeric: tabular-nums;
 }

@@ -16,7 +16,7 @@ import {emptyContactInfo,contactInfoFor,contactDuplicates,contactMatch} from "./
 import {renderEmojiText,attachEmojiPicker} from "./emoji";
 import {preparePortrait,portraitBytes,portraitSource,portraitKey,initialTone,emptyPortraitSources,PORTRAIT_INPUT_LIMIT,type PortraitSources} from "./portraits";
 import type { Cell, Contact, ManualEdit, Note, Section } from "./model";
-import { effectiveDocument, CONTACT_KEYS, SCENE_KEYS, SECTIONS, normalize } from "./model";
+import { EXTRA_CONTACT_KEYS, effectiveDocument, CONTACT_KEYS, SCENE_KEYS, SECTIONS, normalize } from "./model";
 import { APP_IMAGES } from "./app-icons";
 import { activityReceipt,activityUnread } from "./activity";
 import { APPS, defaultPreferences, type App, type Preferences } from "./preferences";
@@ -25,7 +25,8 @@ import { LAUNCHER_ICON } from "./launcher-icon";
 import { UI_ICONS } from "./ui-icons";
 import { HOME_ICONS, type IconNode } from "./icons";
 import { conversations, emptyReads, isUnread, receipt, threadKey, type Conversation, type ReadState } from "./messages";
-import { isRecord, normalSpaces } from "./shared";
+import { BADGE_MAX_VISIBLE, partitionBadges, splitBadgeItems, type BadgeField } from "./contact-badges";
+import { cleanStoredText, cleanStoredValue, isRecord, normalSpaces } from "./shared";
 
 export interface ViewActions {
   uuid():string;
@@ -44,7 +45,7 @@ export const DESCRIPTIONS: Record<App, string> = {
   Contacts: "What the story has established about each character.", Messages: "Texts actually sent in the story.",
 };
 const FIELD_NAMES: Record<string, string> = { location: "Location", time: "Time", date: "Date", season: "Season", present: "Here now",
-  roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts" };
+  roles: "Roles", physical: "Physical status", mood: "Mood", position: "Position", attire: "Attire", thoughts: "Inner thoughts", age: "Age", pronouns: "Pronouns", species: "Species", appearance: "Appearance", birthday: "Birthday", hometown: "Hometown" };
 const SECTION_NAMES: Record<Section, string> = { people: "People to remember", items: "Key items", rules: "Rules", plots: "Pending plots", misc: "Misc" };
 const SECTION_FIELDS: Record<Section, [string, string, string]> = {
   people: ["Name", "Role or affiliation", "Why they will return / last known status"],
@@ -99,8 +100,7 @@ function fieldActionButton(action: keyof typeof FIELD_ICONS, label: string, onCl
 }
 const lines = (text: string) => text.split("\n").map(s => s.trim()).filter(Boolean);
 const valueText = (cell?: Cell): string => {
-  if (!cell) return ""; const v = cell.value;
-  return typeof v === "string" ? v : Array.isArray(v) ? v.join("\n") : "name" in v ? v.name : v.worn.join("\n");
+  return cell ? cleanStoredValue(cell.value, "ui") : "";
 };
 const marked = (cell?: Cell) => cell?.by === "user" ? "edited by you" : cell?.inferred ? "inferred" : "";
 interface FormField { key: string; label: string; value: string; multiline?: boolean; required?: boolean; max?: number; check?: boolean; number?:boolean; options?:[string,string][] }
@@ -118,7 +118,10 @@ export class PhoneView {
   private frame = el("section", "lpt-frame");
   private content = el("main", "lpt-content");
   private softkeys = el("footer", "lpt-softkeys");
+  private topBar=el("div","lpt-top-bar");
+  private trackSlot=el("div","lpt-track-slot");
   private storyStrip=el("div","lpt-story-strip");
+  private closeBtn=button("","lpt-close lpt-softkey-btn lpt-softkey-exit",()=>this.close());
   private heading = el("h1", "lpt-heading");
   private back = button("", "lpt-back", () => { if(this.app==="Locations"&&this.locationOrigin){this.locationOrigin=null;this.navigate("Scene");}else this.navigate("Home"); });
   private modelError="";
@@ -165,11 +168,13 @@ export class PhoneView {
     this.outer.append(this.outerTime,this.outerMessages,this.outerCalls);
     this.launcher.append(launcherImage,this.outer);this.launcher.title="Open phone";
     this.back.setAttribute("aria-label", "Back to Home"); this.back.append(actionImage("back")); this.back.title="Back to Home";
-    const close = button("", "lpt-close", () => this.close()); close.setAttribute("aria-label", "Close phone"); close.append(actionImage("close")); close.title="Close phone";
-    const header = el("header", "lpt-header"); header.append(this.back, this.heading, close);
+    this.closeBtn.setAttribute("aria-label", "Close phone"); this.closeBtn.append(actionImage("close")); this.closeBtn.title="Close phone";
+    const header = el("header", "lpt-header"); header.append(this.back, this.heading);
     const speaker = el("div", "lpt-speaker"); speaker.setAttribute("aria-hidden", "true");
+    const topSpacer = el("div", "lpt-top-spacer"); topSpacer.setAttribute("aria-hidden", "true");
+    this.topBar.append(this.trackSlot, this.storyStrip, topSpacer);
     this.textNotice.setAttribute("role", "status"); this.textNotice.setAttribute("aria-live", "polite"); this.textNotice.hidden = true;
-    this.frame.setAttribute("aria-label", "Lumi Phone Tracker"); this.frame.append(speaker,this.storyStrip, header, this.textNotice, this.content, this.softkeys);
+    this.frame.setAttribute("aria-label", "Lumi Phone Tracker"); this.frame.append(speaker, this.topBar, header, this.textNotice, this.content, this.softkeys);
     this.probe.setAttribute("aria-hidden", "true"); this.root.append(this.launcher, this.frame, this.probe); mount.append(this.root);
     this.root.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } });
     this.root.addEventListener("keydown",e=>this.menuKey(e));
@@ -288,19 +293,21 @@ export class PhoneView {
     const sceneClock=this.doc?storyClock(this.doc):{time:"",date:""};const clock=[sceneClock.time,sceneClock.date].filter(Boolean);
     renderEmojiText(this.storyStrip,clock.join(" \u00b7 "));this.storyStrip.hidden=!clock.length;
     const header=this.frame.querySelector<HTMLElement>(".lpt-header")!;
-    this.frame.insertBefore(this.storyStrip,header);
+    header.hidden = this.app === "Home";
+    this.trackSlot.replaceChildren();
     this.back.hidden = true;
     this.frame.dataset.editing = String(this.editing);
     const setSoftkeys = (left?: HTMLElement | null, right?: HTMLElement | null) => {
       this.softkeys.replaceChildren();
       const l = el("div", "lpt-softkey-slot is-left"); if (left) l.append(left);
-      const dpad = el("div", "lpt-dpad"); dpad.setAttribute("aria-hidden", "true");
+      const c = el("div", "lpt-softkey-slot is-center"); c.append(this.closeBtn);
       const r = el("div", "lpt-softkey-slot is-right"); if (right) r.append(right);
-      this.softkeys.append(l, dpad, r);
+      this.softkeys.append(l, c, r);
     };
     const softBtn = (label: string, cls: string, fn: () => void) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     if (this.app === "Home") {
-      if(this.doc){const on=this.doc.trackingEnabled!==false;const fullLabel=on?"Turn off for this chat":"Turn on for this chat";const toggle=softBtn("","lpt-chat-toggle lpt-softkey-btn lpt-softkey-track",()=>{void this.change({trackingEnabled:!on});});toggle.dataset.on=String(on);const dot=el("span","lpt-track-dot");dot.setAttribute("aria-hidden","true");toggle.append(dot,el("span","lpt-track-label",on?"Tracking: On":"Tracking: Off"));toggle.setAttribute("aria-pressed",String(on));toggle.setAttribute("aria-label",fullLabel);toggle.title=fullLabel;setSoftkeys(toggle, null);if(!on){this.content.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."));this.refreshBadges();this.measure();return;}} else setSoftkeys(null, null);
+      setSoftkeys(null, null);
+      if(this.doc){const on=this.doc.trackingEnabled!==false;const fullLabel=on?"Turn off for this chat":"Turn on for this chat";const toggle=softBtn("","lpt-chat-toggle lpt-softkey-btn lpt-softkey-track",()=>{void this.change({trackingEnabled:!on});});toggle.dataset.on=String(on);const dot=el("span","lpt-track-dot");dot.setAttribute("aria-hidden","true");toggle.append(dot,el("span","lpt-track-label",on?"Tracking: On":"Tracking: Off"));toggle.setAttribute("aria-pressed",String(on));toggle.setAttribute("aria-label",fullLabel);toggle.title=fullLabel;this.trackSlot.append(toggle);if(!on){this.content.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."));this.refreshBadges();this.measure();return;}}
       const home = el("div", "lpt-home");home.setAttribute("role","group");home.setAttribute("aria-label","Apps. Use number keys to open apps, or arrow keys and Enter.");
       for (const [index,app] of APPS.filter(a=>this.doc?.settings.apps[a]).entries()) {
         const b = button("", "lpt-app-button", () => this.navigate(app)); b.dataset.app = app;
@@ -602,45 +609,156 @@ export class PhoneView {
     if(c){this.contactPage(section,c);return;}this.selectedContact=null;
     const heading=el("header","lpt-contact-list-header");heading.append(el("h2","lpt-contact-list-title","Contacts"));const add=button("","lpt-add lpt-contact-add lpt-icon-action",()=>this.contactForm(section));add.setAttribute("aria-label","Add contact");add.title="Add contact";add.append(this.contactIcon("addDetail"));heading.append(add);section.append(heading);
     const sorted=[...this.doc!.state.contacts].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));let letter="";
-    for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=contactInfoFor(this.doc!,c);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles:[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
+    for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=contactInfoFor(this.doc!,c);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles.map(r=>cleanStoredText(r)).filter(Boolean):[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
     if(!sorted.length){section.classList.add("is-empty");this.empty("No contacts yet. Add a contact or let the story establish one.",section);}
     requestAnimationFrame(()=>{if(this.app==="Contacts"&&this.selectedContact===null)this.content.scrollTop=this.contactScroll;});
+  }
+  private badgeList(field: BadgeField, items: string[], inferred = false): HTMLElement {
+    const wrap = el("span", `lpt-badge-list lpt-badge-list-${field}`);
+    let expanded = false;
+    const draw = (refocus = false) => {
+      wrap.replaceChildren();
+      const { visible, hiddenCount } = partitionBadges(items, expanded);
+      for (const item of visible) {
+        const badge = el("span", `lpt-badge lpt-badge-${field}`);
+        badge.append(document.createTextNode(item));
+        wrap.append(badge);
+      }
+      if (hiddenCount > 0 || (expanded && items.length > BADGE_MAX_VISIBLE)) {
+        const toggle = el("button", "lpt-badge-more", expanded ? "Show less" : `+${hiddenCount}`);
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.setAttribute("aria-label", expanded ? `Show fewer ${field} items` : `Show ${hiddenCount} more ${field} items`);
+        toggle.addEventListener("click", () => { expanded = !expanded; draw(true); });
+        wrap.append(toggle);
+      }
+      if (inferred) wrap.append(el("span", "lpt-marker lpt-inferred-badge", "inferred"));
+      if (refocus) wrap.querySelector<HTMLButtonElement>(".lpt-badge-more")?.focus();
+    };
+    draw();
+    return wrap;
   }
   private contactPage(parent:HTMLElement,c:Contact):void {
     const info=contactInfoFor(this.doc!,c),page=el("section",`lpt-card lpt-contact-page is-open ${info.kind==="Main"?"is-main":"is-npc"}`);parent.append(page);
     const nav=el("header","lpt-contact-nav");if(c.player)nav.append(el("span","lpt-marker lpt-contact-you","You"));nav.append(button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
-    const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");for(const role of [info.kind,...(Array.isArray(c.fields.roles?.value)&&this.enabled("contacts.roles")?c.fields.roles.value:[])])chips.append(el("span","lpt-contact-chip",role));hero.append(chips);if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
-    if(this.doc!.settings.apps.Notes&&this.doc!.state.notes.people.some(n=>!n.resolved&&normalize(n.name)===normalize(c.name))){const inNotes=el("button","lpt-cross-link","In Notes");inNotes.type="button";inNotes.title="View in Notes";inNotes.addEventListener("click",()=>this.navigate("Notes"));hero.append(inNotes);}
+    const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");chips.append(el("span","lpt-contact-chip",info.kind));if(this.enabled("contacts.roles")&&c.fields.roles){const roleItems=splitBadgeItems("roles",Array.isArray(c.fields.roles.value)?c.fields.roles.value:typeof c.fields.roles.value==="string"?c.fields.roles.value:[]);if(roleItems.length)chips.append(this.badgeList("roles",roleItems,c.fields.roles.inferred));}hero.append(chips);if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
+    if(this.doc!.settings.apps.Notes&&this.doc!.state.notes.people.some(n=>!n.resolved&&normalize(contactMatch(this.doc!,n.name)??n.name)===normalize(c.name))){const inNotes=el("button","lpt-cross-link","In Notes");inNotes.type="button";inNotes.title="View in Notes";inNotes.addEventListener("click",()=>this.navigate("Notes"));hero.append(inNotes);}
     page.append(hero);
     if(c.matchHint)page.append(el("p","lpt-contact-match-hint",c.matchHint));if(contactDuplicates(this.doc!.contactInfo??{}))page.append(el("p","lpt-contact-duplicate-warning","Duplicate phone number or email address. Matching will not choose between them."));
     const line=(label:string,value:string,action?:()=>void,image?:keyof typeof CONTACT_ICONS)=>{if(!value)return;const field=label==="Phone"?"phone":label==="Email"?"email":label==="Relationship type"?"relationship":"detail";const row=el("div",`lpt-contact-info-row lpt-contact-${field}-row`);row.append(el("span","lpt-contact-info-label",label),el("span","lpt-contact-info-value",value));if(info.fakeFields?.includes(field))row.append(el("span","lpt-marker lpt-made-up","made up"));if(action){const actionName=label==="Phone"?"Message":"Email";const b=button("","lpt-button lpt-contact-link lpt-icon-action",action);b.setAttribute("aria-label",actionName);b.title=actionName;if(image)b.append(this.contactIcon(image));row.append(b);}page.append(row);};
     if(this.doc!.settings.apps.Messages)line("Phone",info.phone,()=>{this.selectedContact=null;this.selectedText=normalize(c.name);this.navigate("Messages");this.markVisibleConversation();},"message");
     if(this.doc!.settings.apps.Email)line("Email",info.email,()=>{this.selectedContact=null;this.navigate("Email");},"email");
     line("Relationship type",info.relationship);for(const d of info.details)line(d.label,d.value);
-    const extra=el("div","lpt-contact-extra");for(const key of CONTACT_KEYS)if(key!=="roles"&&this.enabled(`contacts.${key}`)&&c.fields[key]&&(!c.player||["physical","position","attire"].includes(key))){const row=el("div","lpt-contact-info-row");row.append(el("span","lpt-contact-info-label",FIELD_NAMES[key]),el("span","lpt-contact-info-value",key==="attire"&&c.fields.attire&&typeof c.fields.attire.value==="object"&&"worn" in c.fields.attire.value?(c.fields.attire.value.worn.join(" · ")||"None listed"):valueText(c.fields[key])));this.fieldControls(row,{target:"contact",name:c.name,field:key},FIELD_NAMES[key]);extra.append(row);}page.append(extra);const contactActions=el("div","lpt-contact-actions");page.append(contactActions);this.mergeContactUI(contactActions,c);
+    const extra=el("div","lpt-contact-extra");for(const key of CONTACT_KEYS)if(key!=="roles"&&this.enabled(`contacts.${key}`)&&c.fields[key]&&(!c.player||["physical","position","attire"].includes(key))){const cell=c.fields[key]!;const row=el("div","lpt-contact-info-row");const valEl=el("span","lpt-contact-info-value");if(key==="attire"&&typeof cell.value==="object"&&"worn" in cell.value){const wornItems=splitBadgeItems("worn",cell.value.worn),removedItems=splitBadgeItems("removed",cell.value.removed);const groups=el("div","lpt-attire-groups");const wornGroup=el("div","lpt-attire-group is-worn");wornGroup.append(el("span","lpt-attire-group-label","Worn"));if(wornItems.length)wornGroup.append(this.badgeList("worn",wornItems));else wornGroup.append(el("span","lpt-attire-empty","None listed"));groups.append(wornGroup);if(removedItems.length){const remGroup=el("div","lpt-attire-group is-removed");remGroup.append(el("span","lpt-attire-group-label","Removed"),this.badgeList("removed",removedItems));groups.append(remGroup);}if(cell.inferred)groups.append(el("span","lpt-marker lpt-inferred-badge","inferred"));valEl.append(groups);}else if(key==="physical"||key==="mood"){const items=splitBadgeItems(key,typeof cell.value==="string"?cell.value:Array.isArray(cell.value)?cell.value:"");if(items.length)valEl.append(this.badgeList(key,items,cell.inferred));else {valEl.append(document.createTextNode(valueText(cell)));if(cell.inferred)valEl.append(" ",el("span","lpt-marker lpt-inferred-badge","inferred"));}}else{valEl.append(document.createTextNode(valueText(cell)));if(cell.inferred)valEl.append(" ",el("span","lpt-marker lpt-inferred-badge","inferred"));}row.append(el("span","lpt-contact-info-label",FIELD_NAMES[key]),valEl);this.fieldControls(row,{target:"contact",name:c.name,field:key},FIELD_NAMES[key]);extra.append(row);}for(const key of EXTRA_CONTACT_KEYS)if(c.fields[key]){const cell=c.fields[key]!;const row=el("div","lpt-contact-info-row lpt-contact-extra-row");const valEl=el("span","lpt-contact-info-value");if(key==="appearance"){const items=splitBadgeItems("appearance",Array.isArray(cell.value)?cell.value:typeof cell.value==="string"?cell.value:"");if(items.length)valEl.append(this.badgeList("appearance",items,cell.inferred));else {valEl.append(document.createTextNode(valueText(cell)));if(cell.inferred)valEl.append(" ",el("span","lpt-marker lpt-inferred-badge","inferred"));}}else{valEl.append(document.createTextNode(valueText(cell)));if(cell.inferred)valEl.append(" ",el("span","lpt-marker lpt-inferred-badge","inferred"));}row.append(el("span","lpt-contact-info-label",FIELD_NAMES[key]),valEl);this.fieldControls(row,{target:"contact",name:c.name,field:key},FIELD_NAMES[key]);extra.append(row);}page.append(extra);const contactActions=el("div","lpt-contact-actions");page.append(contactActions);this.mergeContactUI(contactActions,c);
     if(this.doc!.settings.apps.Messages&&!info.phone){const b=button("","lpt-button lpt-contact-link",()=>{this.selectedContact=null;this.selectedText=normalize(c.name);this.navigate("Messages");this.markVisibleConversation();});b.setAttribute("aria-label","Message");b.title="Message";b.prepend(this.contactIcon("message"));contactActions.append(b);}
   }
   private contactForm(parent:HTMLElement,contact?:Contact):void {
     if(this.editing)return;
     if(!contact&&this.doc!.state.contacts.length>=30){this.setError("Contacts is full (30/30). Delete a contact to make room.");return;}
     let pendingPortrait:string|null|undefined;
-    const info=contact?contactInfoFor(this.doc!,contact):emptyContactInfo("");let kindTouched=false;const details=info.details.map(d=>({...d}));const initialDetails=JSON.stringify(info.details.map(d=>({label:d.label.trim(),value:d.value.trim()})));
-    const fields:FormField[]=[{key:"name",label:"Name",value:contact?.name??"",required:true,max:100},{key:"kind",label:"Tag",value:info.kind,options:[["Main","Main"],["NPC","NPC"]]},
-    ...(this.doc!.settings.apps.Messages?[{key:"phone",label:"Phone",value:info.phone,max:100}]:[]),...(this.doc!.settings.apps.Email?[{key:"email",label:"Email",value:info.email,max:150}]:[]),{key:"relationship",label:"Relationship type",value:info.relationship,max:100},
-    ...CONTACT_KEYS.filter(k=>k!=="attire"&&(this.enabled(`contacts.${k}`)||!!contact?.fields[k])&&(!contact?.player||["physical","position"].includes(k))).map(k=>({key:k,label:k==="roles"?"Roles (free labels, for example occupation or affiliation)":FIELD_NAMES[k],value:valueText(contact?.fields[k]),multiline:k==="roles",max:500})),...(this.enabled("contacts.attire")||!!contact?.fields.attire?[{key:"worn",label:"Worn items (one per line)",value:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"worn" in contact.fields.attire.value?contact.fields.attire.value.worn.join("\n"):"",multiline:true},{key:"removed",label:"Removed items (one per line)",value:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"removed" in contact.fields.attire.value?contact.fields.attire.value.removed.join("\n"):"",multiline:true}]:[])];
-    this.form(parent,fields,v=>{if(details.some(d=>!!d.label.trim()!==!!d.value.trim()))throw Error("Give each detail a label and a value, or remove it.");const name=String(v.name),value:Record<string,unknown>={};for(const key of CONTACT_KEYS)if(v[key]&&String(v[key])!==valueText(contact?.fields[key]))value[key]=key==="roles"?String(v[key]).split(/\n|; /).filter(Boolean):String(v[key]);if(v.worn!==undefined||v.removed!==undefined){const attire=contact?.fields.attire?.value,oldWorn=attire&&typeof attire==="object"&&"worn" in attire?attire.worn:[],oldRemoved=attire&&typeof attire==="object"&&"removed" in attire?attire.removed:[];const worn=lines(String(v.worn??"")),removed=lines(String(v.removed??""));if(JSON.stringify([worn,removed])!==JSON.stringify([oldWorn,oldRemoved]))value.attire={worn,removed};}const cleanedDetails=details.filter(d=>d.label.trim()&&d.value.trim()).map(d=>({label:d.label.trim(),value:d.value.trim()}));const infoPatch:Record<string,unknown>={...(v.phone!==undefined&&(!contact||String(v.phone)!==info.phone)?{phone:String(v.phone)}:{}),...(v.email!==undefined&&(!contact||String(v.email)!==info.email)?{email:String(v.email)}:{}),...(!contact||String(v.relationship)!==info.relationship?{relationship:String(v.relationship)}:{}),...(!contact||JSON.stringify(cleanedDetails)!==initialDetails?{details:cleanedDetails}:{}),...(kindTouched?{kind:String(v.kind)}:{})};const hasEdit=!contact||name!==contact.name||Object.keys(value).length>0;this.selectedContact=normalize(name);return {
-      ...(hasEdit?{edit:{target:"contact" as const,name:contact?.name??name,...(contact&&name!==contact.name?{rename:name}:{}),value}}:{}),
-      ...(!contact||Object.keys(infoPatch).length?{contactInfo:{name,...infoPatch}}:{}),
-      ...(contact&&pendingPortrait!==undefined?{portrait:{name:contact.name,data:pendingPortrait}}:{}),
-    };});
+    const info=contact?contactInfoFor(this.doc!,contact):emptyContactInfo("");let kindTouched=false;
+    const details=info.details.map(d=>({...d}));const initialDetails=JSON.stringify(info.details.map(d=>({label:d.label.trim(),value:d.value.trim()})));
+    const hasWorn=Boolean(contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"worn" in contact.fields.attire.value&&(contact.fields.attire.value.worn.length||contact.fields.attire.value.removed.length));
+    const allOptional:{key:string;label:string;group:"builtin"|"extra";multiline?:boolean;max?:number;initial:string;initial2?:string}[]=[
+      ...(this.doc!.settings.apps.Messages?[{key:"phone",label:"Phone",group:"builtin" as const,max:100,initial:info.phone}]:[]),
+      ...(this.doc!.settings.apps.Email?[{key:"email",label:"Email",group:"builtin" as const,max:150,initial:info.email}]:[]),
+      {key:"relationship",label:"Relationship type",group:"builtin" as const,max:100,initial:info.relationship},
+      ...CONTACT_KEYS.filter(k=>k!=="attire"&&(!contact?.player||["physical","position"].includes(k))).map(k=>({key:k,label:FIELD_NAMES[k],group:"builtin" as const,multiline:k==="roles",max:500,initial:valueText(contact?.fields[k])})),
+      {key:"attire",label:"Outfit",group:"builtin" as const,multiline:true,initial:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"worn" in contact.fields.attire.value?contact.fields.attire.value.worn.map(w=>cleanStoredText(w)).filter(Boolean).join("\n"):"",initial2:contact?.fields.attire&&typeof contact.fields.attire.value==="object"&&"removed" in contact.fields.attire.value?contact.fields.attire.value.removed.map(w=>cleanStoredText(w)).filter(Boolean).join("\n"):""},
+      ...EXTRA_CONTACT_KEYS.map(k=>({key:k,label:FIELD_NAMES[k],group:"extra" as const,multiline:k==="appearance",max:k==="age"?3:500,initial:valueText(contact?.fields[k])})),
+    ];
+    const activeKeys=new Set<string>(allOptional.filter(f=>f.key==="attire"?hasWorn:Boolean(f.initial.trim())).map(f=>f.key));
+    const draftValues=new Map<string,string>();
+    for(const f of allOptional){if(f.key==="attire"){draftValues.set("worn",f.initial);draftValues.set("removed",f.initial2??"");}else draftValues.set(f.key,f.initial);}
+    const baseFields:FormField[]=[{key:"name",label:"Name",value:contact?.name??"",required:true,max:100},{key:"kind",label:"Tag",value:info.kind,options:[["Main","Main"],["NPC","NPC"]]}];
+    this.form(parent,baseFields,v=>{
+      if(details.some(d=>!!d.label.trim()!==!!d.value.trim()))throw Error("Give each detail a label and a value, or remove it.");
+      const name=String(v.name),value:Record<string,unknown>={};
+      for(const key of [...CONTACT_KEYS,...EXTRA_CONTACT_KEYS]){
+        if(key==="attire")continue;
+        if(contact?.player&&!["physical","position",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(key))continue;
+        const rawVal=activeKeys.has(key)?(draftValues.get(key)??"").trim():"";
+        const prev=valueText(contact?.fields[key]);
+        if(!rawVal&&contact?.fields[key])value[key]=null;
+        else if(rawVal&&rawVal!==prev){
+          if(key==="age"){if(!/^\d{1,3}$/.test(rawVal))throw Error("Age must be a whole number from 0 to 999.");value[key]=String(Number(rawVal));}
+          else if(key==="roles"||key==="appearance")value[key]=rawVal.split(/\n|;\s*/).map(s=>s.trim()).filter(Boolean);
+          else value[key]=rawVal;
+        }
+      }
+      const attire=contact?.fields.attire?.value,oldWorn=attire&&typeof attire==="object"&&"worn" in attire?attire.worn:[],oldRemoved=attire&&typeof attire==="object"&&"removed" in attire?attire.removed:[];
+      const worn=activeKeys.has("attire")?lines(draftValues.get("worn")??""):[],removed=activeKeys.has("attire")?lines(draftValues.get("removed")??""):[];
+      if(!worn.length&&!removed.length&&contact?.fields.attire)value.attire=null;
+      else if((worn.length||removed.length)&&JSON.stringify([worn,removed])!==JSON.stringify([oldWorn,oldRemoved]))value.attire={worn,removed};
+      const cleanedDetails=details.filter(d=>d.label.trim()&&d.value.trim()).map(d=>({label:d.label.trim(),value:d.value.trim()}));
+      const nextPhone=activeKeys.has("phone")?(draftValues.get("phone")??""):"";
+      const nextEmail=activeKeys.has("email")?(draftValues.get("email")??""):"";
+      const nextRel=activeKeys.has("relationship")?(draftValues.get("relationship")??""):"";
+      const infoPatch:Record<string,unknown>={
+        ...(this.doc!.settings.apps.Messages&&(!contact||nextPhone!==info.phone)?{phone:nextPhone}:{}),
+        ...(this.doc!.settings.apps.Email&&(!contact||nextEmail!==info.email)?{email:nextEmail}:{}),
+        ...(!contact||nextRel!==info.relationship?{relationship:nextRel}:{}),
+        ...(!contact||JSON.stringify(cleanedDetails)!==initialDetails?{details:cleanedDetails}:{}),
+        ...(kindTouched?{kind:String(v.kind)}:{}),
+      };
+      const hasEdit=!contact||name!==contact.name||Object.keys(value).length>0;
+      this.selectedContact=normalize(name);
+      return {
+        ...(hasEdit?{edit:{target:"contact" as const,name:contact?.name??name,...(contact&&name!==contact.name?{rename:name}:{}),value}}:{}),
+        ...(!contact||Object.keys(infoPatch).length?{contactInfo:{name,...infoPatch}}:{}),
+        ...(contact&&pendingPortrait!==undefined?{portrait:{name:contact.name,data:pendingPortrait}}:{}),
+      };
+    });
     const editForm=parent.querySelector<HTMLFormElement>(".lpt-form");if(!editForm)return;this.content.scrollTop=0;
-    for(const input of Array.from(editForm.querySelectorAll<HTMLInputElement>("[name]"))){input.classList.add("lpt-contact-input",`lpt-contact-input-${input.name}`);input.closest("label")?.classList.add("lpt-contact-edit-field",`lpt-contact-edit-${input.name}`);}
+    for(const input of Array.from(editForm.querySelectorAll<HTMLInputElement|HTMLSelectElement>("[name]"))){input.classList.add("lpt-contact-input",`lpt-contact-input-${input.name}`);input.closest("label")?.classList.add("lpt-contact-edit-field",`lpt-contact-edit-${input.name}`);}
     editForm.querySelector('[name="kind"]')?.addEventListener("change",()=>kindTouched=true);
-    const detailBox=el("div","lpt-contact-detail-editor");const detailRow=(d:{label:string;value:string})=>{const row=el("div","lpt-contact-detail-edit-row"),label=el("input","lpt-input lpt-contact-detail-label"),value=el("input","lpt-input lpt-contact-detail-value");label.value=d.label;value.value=d.value;label.maxLength=40;value.maxLength=200;label.setAttribute("aria-label","Detail label");value.setAttribute("aria-label","Detail value");label.placeholder="Label";value.placeholder="Value";label.addEventListener("input",()=>d.label=label.value);value.addEventListener("input",()=>d.value=value.value);row.append(label,value,button("Remove","lpt-button lpt-contact-detail-remove",()=>{details.splice(details.indexOf(d),1);row.remove();}));detailBox.append(row);};for(const d of details)detailRow(d);
     const actionsRow=editForm.querySelector(".lpt-actions");
-    const addDetail=el("button","lpt-button lpt-contact-detail-add lpt-icon-action");addDetail.type="button";addDetail.setAttribute("aria-label","Add detail");addDetail.title="Add detail";addDetail.append(this.contactIcon("addDetail"));addDetail.addEventListener("click",()=>{if(details.length>=12){this.setError("Keep up to 12 details per contact.");return;}const d={label:"",value:""};details.push(d);detailRow(d);});
-    if(actionsRow){editForm.insertBefore(detailBox,actionsRow);editForm.insertBefore(addDetail,actionsRow);}else editForm.append(detailBox,addDetail);
-    for(const label of Array.from(editForm.querySelectorAll(".lpt-label"))){const input=label.querySelector<HTMLInputElement|HTMLTextAreaElement>("input,textarea");if(input){label.classList.toggle("is-empty",!input.value);input.addEventListener("input",()=>label.classList.toggle("is-empty",!input.value));}}
+    const dynamicBox=el("div","lpt-contact-dynamic-fields");
+    const detailBox=el("div","lpt-contact-detail-editor");
+    const addWrap=el("div","lpt-add-field-wrap");
+    const addBtn=el("button","lpt-button lpt-contact-detail-add lpt-icon-action");addBtn.type="button";addBtn.setAttribute("aria-label","Add field");addBtn.title="Add field";addBtn.setAttribute("aria-expanded","false");addBtn.append(this.contactIcon("addDetail"));
+    const addMenu=el("div","lpt-add-field-menu");addMenu.hidden=true;addMenu.setAttribute("role","menu");
+    addWrap.append(addBtn,addMenu);
+    const closeMenu=()=>{addMenu.hidden=true;addBtn.setAttribute("aria-expanded","false");};
+    const detailRow=(d:{label:string;value:string},focus=false)=>{const row=el("div","lpt-contact-detail-edit-row"),label=el("input","lpt-input lpt-contact-detail-label"),value=el("input","lpt-input lpt-contact-detail-value");label.value=d.label;value.value=d.value;label.maxLength=40;value.maxLength=200;label.setAttribute("aria-label","Detail label");value.setAttribute("aria-label","Detail value");label.placeholder="Label";value.placeholder="Value";label.addEventListener("input",()=>d.label=label.value);value.addEventListener("input",()=>d.value=value.value);row.append(label,value,button("Remove","lpt-button lpt-contact-detail-remove",()=>{details.splice(details.indexOf(d),1);row.remove();}));detailBox.append(row);if(focus)label.focus();};
+    for(const d of details)detailRow(d);
+    const renderDynamic=(focusKey?:string)=>{
+      dynamicBox.replaceChildren();
+      for(const f of allOptional){
+        if(!activeKeys.has(f.key))continue;
+        const wrap=el("div",`lpt-contact-edit-field lpt-contact-edit-${f.key}`);
+        const head=el("div","lpt-contact-field-head");head.append(el("span","lpt-contact-field-title",f.label));
+        const rm=button("Remove","lpt-button lpt-contact-field-remove",()=>{activeKeys.delete(f.key);if(f.key==="attire"){draftValues.set("worn","");draftValues.set("removed","");}else draftValues.set(f.key,"");renderDynamic();renderMenu();});
+        rm.setAttribute("aria-label",`Remove ${f.label}`);head.append(rm);wrap.append(head);
+        if(f.key==="attire"){
+          const wLab=el("label","lpt-label","Worn items (one per line)"),wIn=el("textarea","lpt-textarea lpt-contact-input lpt-contact-input-worn");wIn.value=draftValues.get("worn")??"";wIn.addEventListener("input",()=>draftValues.set("worn",wIn.value));wLab.append(wIn);
+          const rLab=el("label","lpt-label","Removed items (one per line)"),rIn=el("textarea","lpt-textarea lpt-contact-input lpt-contact-input-removed");rIn.value=draftValues.get("removed")??"";rIn.addEventListener("input",()=>draftValues.set("removed",rIn.value));rLab.append(rIn);
+          wrap.append(wLab,rLab);if(focusKey==="attire")requestAnimationFrame(()=>wIn.focus());
+        }else{
+          const inp=f.multiline?el("textarea",`lpt-textarea lpt-contact-input lpt-contact-input-${f.key}`):el("input",`lpt-input lpt-contact-input lpt-contact-input-${f.key}`);
+          if(f.key==="age"&&inp instanceof HTMLInputElement){inp.inputMode="numeric";inp.placeholder="0–999";}
+          if(f.max)inp.maxLength=f.max;
+          inp.setAttribute("aria-label",f.label);inp.value=draftValues.get(f.key)??"";
+          inp.addEventListener("input",()=>draftValues.set(f.key,inp.value));
+          wrap.append(inp);if(focusKey===f.key)requestAnimationFrame(()=>inp.focus());
+        }
+        dynamicBox.append(wrap);
+      }
+    };
+    const renderMenu=()=>{
+      addMenu.replaceChildren();
+      const builtins=allOptional.filter(f=>f.group==="builtin"&&!activeKeys.has(f.key));
+      const extras=allOptional.filter(f=>f.group==="extra"&&!activeKeys.has(f.key));
+      const pushOpt=(label:string,onPick:()=>void,cls="")=>{const b=el("button",`lpt-add-field-option${cls?` ${cls}`:""}`,label);b.type="button";b.setAttribute("role","menuitem");b.addEventListener("click",()=>{closeMenu();onPick();});addMenu.append(b);};
+      for(const f of builtins)pushOpt(f.label,()=>{activeKeys.add(f.key);renderDynamic(f.key);renderMenu();});
+      if(builtins.length&&extras.length)addMenu.append(el("div","lpt-add-field-divider"));
+      for(const f of extras)pushOpt(f.label,()=>{activeKeys.add(f.key);renderDynamic(f.key);renderMenu();});
+      if(builtins.length||extras.length)addMenu.append(el("div","lpt-add-field-divider"));
+      pushOpt("Add custom field…",()=>{if(details.length>=12){this.setError("Keep up to 12 details per contact.");return;}const d={label:"",value:""};details.push(d);detailRow(d,true);},"is-custom");
+    };
+    addBtn.addEventListener("click",()=>{const next=addMenu.hidden;renderMenu();addMenu.hidden=!next;addBtn.setAttribute("aria-expanded",String(next));if(next)addMenu.querySelector<HTMLButtonElement>(".lpt-add-field-option")?.focus();});
+    renderDynamic();renderMenu();
+    if(actionsRow){editForm.insertBefore(dynamicBox,actionsRow);editForm.insertBefore(detailBox,actionsRow);editForm.insertBefore(addWrap,actionsRow);}else editForm.append(dynamicBox,detailBox,addWrap);
     if(contact){const delWrap=el("div","lpt-contact-delete-wrap");this.deleteAction(delWrap,{target:"contact",name:contact.name});if(actionsRow)editForm.insertBefore(delWrap,actionsRow);else editForm.append(delWrap);}
     if(!contact)return;
     const form=parent.querySelector<HTMLFormElement>(".lpt-form");if(!form)return;
@@ -737,8 +855,24 @@ export class PhoneView {
     body.append(full);
     const actions = el("div", "lpt-actions");
     if (key === "people" && this.doc!.settings.apps.Contacts) {
-      const matchedContact = this.doc!.state.contacts.find(c => normalize(c.name) === normalize(note.name));
-      if (matchedContact) { const toCon = el("button", "lpt-cross-link", "View contact"); toCon.type = "button"; toCon.addEventListener("click", () => this.openContact(matchedContact.name, "Notes")); actions.append(toCon); }
+      const matchedName = contactMatch(this.doc!, note.name) ?? note.name;
+      const matchedContact = this.doc!.state.contacts.find(c => normalize(c.name) === normalize(matchedName));
+      if (matchedContact) {
+        const extraEntries = EXTRA_CONTACT_KEYS.filter(k => matchedContact.fields[k]);
+        if (extraEntries.length) {
+          const extrasBox = el("div", "lpt-note-contact-extras");
+          for (const k of extraEntries) {
+            const cell = matchedContact.fields[k]!; const row = el("div", "lpt-note-extra-row");
+            row.append(el("span", "lpt-note-part-label", FIELD_NAMES[k]));
+            const valEl = el("span", "lpt-note-extra-value");
+            if (k === "appearance") { const items = splitBadgeItems("appearance", Array.isArray(cell.value) ? cell.value : typeof cell.value === "string" ? cell.value : ""); valEl.append(items.length ? this.badgeList("appearance", items, cell.inferred) : document.createTextNode(valueText(cell))); }
+            else { valEl.append(document.createTextNode(valueText(cell))); if (cell.inferred) valEl.append(" ", el("span", "lpt-marker lpt-inferred-badge", "inferred")); }
+            row.append(valEl); extrasBox.append(row);
+          }
+          body.append(extrasBox);
+        }
+        const toCon = el("button", "lpt-cross-link", "View contact"); toCon.type = "button"; toCon.addEventListener("click", () => this.openContact(matchedContact.name, "Notes")); actions.append(toCon);
+      }
     }
     actions.append(button("Edit", "lpt-button", () => this.noteForm(body, key, note)));
     for(const field of (key==="plots"?["resolved"]:[]))this.fieldControls(body,{target:"note",section:key,name:note.name,field},`Note ${field}`);this.deleteAction(actions, { target: "note", section: key, name: note.name }); body.append(actions); card.append(summary, body); parent.append(card);

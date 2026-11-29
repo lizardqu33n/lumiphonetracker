@@ -28,3 +28,28 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function enabledPatch(patch: TrackerPatch, items: ItemSwitches): TrackerPatch {
   return Object.fromEntries(Object.entries(patch).filter(([key]) => items[key as TrackerField]));
 }
+
+export function stripInferredMarker(text: string): { text: string; inferred: boolean } {
+  const cleaned = text.replace(/\s*~\s*inferred\b/giu, "").trim();
+  return { text: cleaned, inferred: cleaned !== text.trim() };
+}
+
+export const cleanStoredText = (text: string): string => stripInferredMarker(text).text;
+export function cleanStoredValue(
+  value: string | string[] | { name: string; wider: string[] } | { worn: string[]; removed: string[] },
+  mode: "macro" | "ui" = "ui",
+): string {
+  if (typeof value === "string") return cleanStoredText(value);
+  if (Array.isArray(value)) {
+    const items = value.map(cleanStoredText).filter(Boolean);
+    return items.join(mode === "macro" ? " / " : "\n");
+  }
+  if ("name" in value) {
+    if (mode === "macro") return [cleanStoredText(value.name), ...value.wider.map(cleanStoredText).filter(Boolean)].join(", ");
+    return cleanStoredText(value.name);
+  }
+  const worn = value.worn.map(cleanStoredText).filter(Boolean);
+  const removed = value.removed.map(cleanStoredText).filter(Boolean);
+  if (mode === "macro") return `Worn: ${worn.join(" / ") || "none"}; Removed: ${removed.join(" / ") || "none"}`;
+  return worn.join("\n");
+}

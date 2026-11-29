@@ -14,7 +14,7 @@ import { validateEmail,validateActivity } from "./activity";
 import { isHelperNotice } from "./helper-status";
 import { isRecord } from "./shared";
 import { chatPath } from "./store";
-import { effectiveDocument, CONTACT_KEYS, emptyDocument, emptyState, readSettings, SECTIONS, normalize, type Document, type ManualEdit, type HelperEntry, type Section } from "./model";
+import { EXTRA_CONTACT_KEYS, effectiveDocument, CONTACT_KEYS, emptyDocument, emptyState, readSettings, SECTIONS, normalize, type Document, type ManualEdit, type HelperEntry, type Section } from "./model";
 import { applyManual, replay, rowSignature, helperSourceSignature, type StoryRow } from "./engine";
 import { validateExpanded, short } from "./schema";
 import { readSnapshot } from "./history";
@@ -324,7 +324,7 @@ export class PhoneStore {
           const resolved = edit.section === "plots" && isRecord(edit.value) && edit.value.resolved === true;
           if (!existing && !resolved && notes.filter(n => !n.resolved).length >= doc.settings.notesPerSection) throw new Error("This section is full. Delete a note to make room.");
         }
-        if(edit.target==="contact"&&isRecord(edit.value)&&doc.state.contacts.some(c=>c.player&&[edit.name,edit.rename].some(n=>typeof n==="string"&&normalize(n)===normalize(c.name)))&&Object.keys(edit.value).some(k=>!["physical","position","attire"].includes(k)))throw Error("Invalid player/contact field");
+        if(edit.target==="contact"&&isRecord(edit.value)&&doc.state.contacts.some(c=>c.player&&[edit.name,edit.rename].some(n=>typeof n==="string"&&normalize(n)===normalize(c.name)))&&Object.keys(edit.value).some(k=>!["physical","position","attire",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(k)))throw Error("Invalid player/contact field");
         if(edit.target==="contact"&&edit.remove)for(const m of Object.values(doc.contactMerges??{}))if(normalize(canonicalContact(doc,m.from))===normalize(edit.name??""))doc.edits.push({...edit,id:crypto.randomUUID(),name:m.from});
         if(edit.rename&&edit.name)for(const [key,on]of Object.entries(doc.fieldLocks??{})){const [target,name,section,field]=JSON.parse(key);if(target===edit.target&&name===normalize(edit.name)&&(target!=="note"||section===edit.section)){doc.fieldLocks![fieldKey({target,name:edit.rename,section,field})]=on;delete doc.fieldLocks![key];}}
         doc.edits.push(edit);

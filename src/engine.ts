@@ -7,9 +7,7 @@ import {callId,helperCallSource} from "./calls";
 import { applyActivities,applyActivityEdit } from "./activity";
 import { parseExpandedReply, change, validateExpanded, validateNote, short, type ParseIssue } from "./schema";
 import { parseReply as parseLegacy } from "./parser";
-import { CONTACT_KEYS, SCENE_KEYS, SECTIONS, emptyPatch, emptyState, normalize,
-  type Accepted, type Cell, type Change, type Contact, type Document, type ManualEdit, type Note,
-  type Origin, type Patch, type Section, type State } from "./model";
+import { type AnyContactKey, EXTRA_CONTACT_KEYS, ALL_CONTACT_KEYS, CONTACT_KEYS, SCENE_KEYS, SECTIONS, emptyPatch, emptyState, normalize, type Accepted, type Cell, type Change, type Contact, type Document, type ManualEdit, type Note, type Origin, type Patch, type Section, type State } from "./model";
 import type { HistoryMessage } from "./history";
 import { readSnapshot } from "./history";
 import { isRecord, normalSpaces } from "./shared";
@@ -130,7 +128,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
       const nowPlayer=players.has(normalize(edit.name??""))||players.has(normalize(edit.rename??""));
       const previouslyPlayer=document.playerNames.some(n=>[edit.name,edit.rename].some(name=>typeof name==="string"&&normalize(name)===normalize(n)));
       if(edit.target==="contact"&&edit.playerAtEdit===undefined&&nowPlayer&&!previouslyPlayer)edit.playerAtEdit=false;
-      const replayEdit=edit.target==="contact"&&edit.playerAtEdit===false&&isRecord(edit.value)&&nowPlayer?{...edit,value:Object.fromEntries(Object.entries(edit.value).filter(([key])=>["physical","position","attire"].includes(key)))}:edit;
+      const replayEdit=edit.target==="contact"&&edit.playerAtEdit===false&&isRecord(edit.value)&&nowPlayer?{...edit,value:Object.fromEntries(Object.entries(edit.value).filter(([key])=>["physical","position","attire",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(key)))}:edit;
       const mapped={...replayEdit,index,...(replayEdit.name?{name:replayEdit.target==="calendar"?replayEdit.name:canonicalContact(next,replayEdit.name,index)}:{})};applyManual(state,mapped,players,tombstones,document.settings.aiPlayerTexts);
     }
   };
@@ -281,8 +279,11 @@ function applyAI(doc: Document, patch: Patch, at: Origin, prose: string, players
       contact = { name: update.name, player: players.has(key), fields: {} }; state.contacts.push(contact);
     }
     contact.player = players.has(key);
-    for (const field of CONTACT_KEYS) {
-      if (contact.player && !["physical", "position", "attire"].includes(field)) continue;
+    const isMain = doc.contactInfo?.[key]?.kind === "Main" || contact.info?.kind === "Main";
+    for (const field of ALL_CONTACT_KEYS) {
+      const isExtra = (EXTRA_CONTACT_KEYS as readonly string[]).includes(field);
+      if (isExtra && (contact.player || isMain)) continue;
+      if (!isExtra && contact.player && !["physical", "position", "attire"].includes(field)) continue;
       const c = update.fields[field];
       const inferenceKey = JSON.stringify([at.id, at.variant, key, field, c]);
       const allowed = doc.settings.inferMissing || doc.inferences.includes(inferenceKey);
@@ -376,8 +377,10 @@ function applyManualValue(state: State, edit: ManualEdit, players: Set<string>, 
     const contact: Contact = old ?? { name, player: players.has(key), fields: {} };
     if (newKey !== key && state.contacts.some(c => normalize(c.name) === newKey)) throw new Error("A contact with that name already exists");
     for (const [field, raw] of Object.entries(edit.value)) {
-      if (!CONTACT_KEYS.includes(field as never) || (contact.player && !["physical", "position", "attire"].includes(field))) throw new Error("Invalid player/contact field");
-      const value = change(field, raw); if (value) contact.fields[field as typeof CONTACT_KEYS[number]] = { value: value.value, by: edit.source?"ai":"user", at, inferred: false };
+      const isExtra = (EXTRA_CONTACT_KEYS as readonly string[]).includes(field);
+      if (!ALL_CONTACT_KEYS.includes(field as never) || (contact.player && !["physical", "position", "attire"].includes(field) && !(isExtra && !edit.source))) throw new Error("Invalid player/contact field");
+      if (raw === null) { delete contact.fields[field as AnyContactKey]; continue; }
+      const value = change(field, raw); if (value) contact.fields[field as AnyContactKey] = { value: value.value, by: edit.source?"ai":"user", at, inferred: false };
     }
     contact.name=newName;if(!edit.source)contact.editedByUser=true;else if(edit.source==="setup")contact.addedBySetup=true;
     if (newKey !== key) { tombstones.add(`contact/${key}`); renameCurrent(); }

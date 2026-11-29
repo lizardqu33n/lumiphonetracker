@@ -2,6 +2,10 @@
 
 ## 0.22.0 - Staged, steps 1-4
 
+- Fixed `~ inferred` marker leaks when leading/trailing whitespace around `~` is omitted; added shared read-time stripping across UI, continuity macros, and Preview without mutating stored data or manual edits, and rendered a small `inferred` badge beside inferred contact values.
+- Rendered list-like contact fields (`roles`, `physical`, `mood`, `worn`, `removed`, `appearance`) as wrapped `--lpt-badge-*` pills capped at 4 with a keyboard-accessible 44px `+N` inline expand toggle, and added labeled `Worn` / `Removed` attire groups on contact detail cards.
+- Tightened per-turn tag guidance for `roles`, `phys`, and `mood` to `;`-separated soft limits without lowering hard validation limits.
+- Added journaled `null`-clear support for contact fields, six accepted extra contact fields (`age`, `pronouns`, `species`, `appearance`, `birthday`, `hometown`) derived strictly from replay and manual edits (AI-writable on NPCs only; user-editable per contact with field locks, Restore my version, and inferred support), a compact `+` Add field dropdown on the contact edit form, and `contactMatch()`-based Notes linking displaying linked contact extras on `People to remember`.
 - Integrated the checked v4 sidebar and block-based prompt wording editor. Kept explicit setup connection selection and free input review.
 - Corrected Notes wording grouping so disabling Contacts cannot hide Notes instructions. Fixed outdated wording assertions and the contact test's row selection.
 - Kept admitted address/alias text tags during retention, cleared pending setup/personal requests on chat switches, excluded Calendar story data from default wording templates, and allowed distinct calls/transactions in one block.

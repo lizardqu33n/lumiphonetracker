@@ -320,10 +320,37 @@ var DEFAULT_ITEMS = Object.freeze({
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+function stripInferredMarker(text) {
+  const cleaned = text.replace(/\s*~\s*inferred\b/giu, "").trim();
+  return { text: cleaned, inferred: cleaned !== text.trim() };
+}
+var cleanStoredText = (text) => stripInferredMarker(text).text;
+function cleanStoredValue(value, mode = "ui") {
+  if (typeof value === "string")
+    return cleanStoredText(value);
+  if (Array.isArray(value)) {
+    const items = value.map(cleanStoredText).filter(Boolean);
+    return items.join(mode === "macro" ? " / " : `
+`);
+  }
+  if ("name" in value) {
+    if (mode === "macro")
+      return [cleanStoredText(value.name), ...value.wider.map(cleanStoredText).filter(Boolean)].join(", ");
+    return cleanStoredText(value.name);
+  }
+  const worn = value.worn.map(cleanStoredText).filter(Boolean);
+  const removed = value.removed.map(cleanStoredText).filter(Boolean);
+  if (mode === "macro")
+    return `Worn: ${worn.join(" / ") || "none"}; Removed: ${removed.join(" / ") || "none"}`;
+  return worn.join(`
+`);
+}
 
 // src/model.ts
 var SCENE_KEYS = ["location", "time", "date", "present", "season"];
 var CONTACT_KEYS = ["roles", "physical", "mood", "position", "attire", "thoughts"];
+var EXTRA_CONTACT_KEYS = ["age", "pronouns", "species", "appearance", "birthday", "hometown"];
+var ALL_CONTACT_KEYS = [...CONTACT_KEYS, ...EXTRA_CONTACT_KEYS];
 var SECTIONS = ["people", "items", "rules", "plots", "misc"];
 var SWITCHES = [
   ...SCENE_KEYS.map((k) => `scene.${k}`),
@@ -1202,7 +1229,7 @@ var fieldKey = (r) => JSON.stringify([r.target, normalize(r.name ?? ""), r.secti
 function readFieldRef(v) {
   if (!isRecord(v) || typeof v.target !== "string" || typeof v.field !== "string" || v.name !== undefined && (typeof v.name !== "string" || !v.name.trim() || v.name.length > 100))
     throw Error("Invalid field");
-  const allowed = { scene: SCENE_KEYS, weather: WEATHER_KEYS, contact: CONTACT_KEYS, location: ["description", "relation"], note: ["detail", "context", "resolved"], bank: ["balance", "time"], calendar: ["date", "time", "alarm", "completed"] };
+  const allowed = { scene: SCENE_KEYS, weather: WEATHER_KEYS, contact: ALL_CONTACT_KEYS, location: ["description", "relation"], note: ["detail", "context", "resolved"], bank: ["balance", "time"], calendar: ["date", "time", "alarm", "completed"] };
   if (!allowed[v.target]?.includes(v.field) || !["scene", "weather"].includes(v.target) && !v.name || v.target === "note" && !SECTIONS.includes(v.section))
     throw Error("Invalid field");
   return { target: v.target, field: v.field, ...typeof v.name === "string" ? { name: v.name } : {}, ...v.target === "note" ? { section: String(v.section) } : {} };
@@ -1235,6 +1262,8 @@ function captureUserVersion(s, e) {
       const value = fieldValue(s, r);
       if (value !== undefined)
         (s.userVersions ??= {})[fieldKey(r)] = { value: structuredClone(value), at: { id: `edit:${e.id}`, index: e.index, variant: "user" } };
+      else if (e.target === "contact" && isRecord(e.value) && e.value[field] === null)
+        (s.userVersions ??= {})[fieldKey(r)] = { value: null, at: { id: `edit:${e.id}`, index: e.index, variant: "user" } };
     } catch {}
   }
 }
@@ -1357,7 +1386,7 @@ function projectMerges(doc, index) {
     }
     if (target.player) {
       for (const f of Object.keys(target.fields))
-        if (!["physical", "position", "attire"].includes(f))
+        if (!["physical", "position", "attire", ...EXTRA_CONTACT_KEYS].includes(f))
           delete target.fields[f];
     }
     state.contacts = state.contacts.filter((c) => c !== source);
@@ -2279,7 +2308,7 @@ function wordingGroup(line) {
     return "Notes";
   if (line.startsWith("Locations stores "))
     return "Locations";
-  if (line.startsWith("Contacts tracks ") || line.startsWith("For the player character") || line.startsWith("For EMPTY NPC contact") || line.startsWith("Never infer missing contact"))
+  if (line.startsWith("Contacts tracks ") || line.startsWith("Optional NPC extras") || line.startsWith("Player: phys") || line.startsWith("For the player character") || line.startsWith("For EMPTY NPC contact") || line.startsWith("Never infer missing contact"))
     return "Contacts";
   if (line.startsWith("Calls logs ") || line.startsWith("Log only NEW actual calls") || line.startsWith("Log player outgoing calls"))
     return "Calls";
@@ -2366,7 +2395,7 @@ ${SYNTAX_TOKEN}`;
     return syntax;
   });
   const safety = [
-    ...doc.settings.apps.Contacts ? ["Phone/email/relationship/custom contact details are user or wizard confirmed only; never create or change them."] : [],
+    ...doc.settings.apps.Contacts ? ["Phone/email/relationship/custom details are user/wizard-only; optional NPC extras (age/pronouns/species/appearance/birthday/hometown) only when stated."] : [],
     `Use ONLY these enabled fields: ${Object.entries(doc.settings.enabled).filter(([, on]) => on).map(([k]) => k).join(", ")}. Omit every other field.`,
     ...doc.settings.enabled.messages || doc.settings.enabled.email || doc.settings.enabled.calls ? [doc.settings.aiPlayerTexts ? "Player entries only when actually established." : `NEVER write ${[doc.settings.enabled.messages ? "texts" : "", doc.settings.enabled.email ? "emails" : "", doc.settings.enabled.calls ? "outgoing calls" : ""].filter(Boolean).join(", ")} from the player; never invent player replies.`] : [],
     doc.settings.allowAIUserEdits ? 'Unlocked user-edited fields only: new stated facts need ~ "exact quote of new narrated change"; p/notes use record end. Never change locked fields.' : "Never replace user-edited or locked fields.",
@@ -2678,9 +2707,7 @@ var clip = (text, n = 180) => {
 function cellText(cell, limit = 220) {
   if (!cell)
     return "";
-  const value = cell.value;
-  let text = typeof value === "string" ? value : Array.isArray(value) ? value.join(" / ") : ("name" in value) ? [value.name, ...value.wider].join(", ") : `Worn: ${value.worn.join(" / ") || "none"}; Removed: ${value.removed.join(" / ") || "none"}`;
-  text = clip(text, limit);
+  const text = clip(cleanStoredValue(cell.value, "macro"), limit);
   return text + (cell.by === "user" ? " [edited by you]" : cell.inferred ? " [inferred]" : "");
 }
 var fieldStatus = (doc, r) => doc.fieldLocks?.[fieldKey(r)] ? " [locked]" : doc.state.userVersions?.[fieldKey(r)] ? " [user-edited]" : "";
@@ -2801,12 +2828,17 @@ function linkedNoteParts(doc, note, section) {
       if (!cell)
         continue;
       const value = cell.value;
-      if (typeof value === "string" && safe(value) === value && value.length <= 24)
-        known.add(normalize(value));
-      else if (Array.isArray(value) && value.join(" / ").length <= 24) {
-        for (const v of value)
-          if (safe(v) === v)
-            known.add(normalize(v));
+      if (typeof value === "string") {
+        const c = cleanStoredText(value);
+        if (safe(c) === c && c.length <= 24)
+          known.add(normalize(c));
+      } else if (Array.isArray(value)) {
+        const cleaned = value.map(cleanStoredText).filter(Boolean);
+        if (cleaned.join(" / ").length <= 24) {
+          for (const v of cleaned)
+            if (safe(v) === v)
+              known.add(normalize(v));
+        }
       }
     }
   return parts.filter((p) => !known.has(normalize(p)));
@@ -2907,13 +2939,14 @@ function trackerInstructions(doc, helper = false) {
   if (WEATHER_KEYS.some((field) => s.enabled[WEATHER_SWITCHES[field]]))
     lines.push("Weather records only conditions established in narration: condition is the sky/weather state, temperature is the exact stated figure, weather_description is a brief atmospheric detail, and weather_alert is an active warning (or ended with a quote when lifted).");
   const parts = [];
-  for (const [key, part] of [["roles", "roles=role; role"], ["physical", "phys=state"], ["mood", "mood=mood"], ["position", "pos=position"], ["attire", "worn=item; item | off=item; item"], ["thoughts", "thoughts=brief thought"]])
+  for (const [key, part] of [["roles", "roles=role; role"], ["physical", "phys=state; state"], ["mood", "mood=mood; mood"], ["position", "pos=position"], ["attire", "worn=item; item | off=item; item"], ["thoughts", "thoughts=brief thought"]])
     if (s.enabled[`contacts.${key}`])
       parts.push(part);
   if (parts.length) {
     lines.push(`c: Name | ${parts.join(" | ")}`);
-    lines.push("Contacts tracks named or recurring characters who are currently in present (keep unnamed/one-off background NPCs in present only; never drop off-screen contacts). Put occupation/affiliation in roles, visible body/health state in phys (max 12 words), emotion in mood (NPCs only, max 12 words), posture/spot in pos (max 12 words), clothing/gear in worn and off (max 6 words/item; send both lists together, never both blank), and a brief inner thought in thoughts (NPCs only).");
-    lines.push("For the player character, update phys, pos, and attire only. Phone, email, relationship, and custom contact details are confirmed by the user or setup wizard only; never invent or change them.");
+    lines.push('Contacts tracks named or recurring characters in present (unnamed/one-off NPCs stay in present only; never drop off-screen contacts). Put occupation/affiliation in roles, body/health in phys, emotion in mood (NPCs only), posture/spot in pos (<=12w), clothing/gear in worn+off (<=6w/item; send both, never both blank), inner thought in thoughts (NPCs only). Tag fields (roles/phys/mood): <=3 "; "-separated items, <=4w each (mood <=3w).');
+    lines.push('Optional NPC extras (stated only): age (0-999), pronouns, species, appearance (<=3 "; " items), birthday, hometown.');
+    lines.push("Player: phys, pos, attire only. Phone, email, relationship, and custom details are user/wizard-only.");
     lines.push(s.inferMissing ? 'For EMPTY NPC contact fields only, one concrete value may end with " ~ inferred"; never re-infer populated fields.' : "Never infer missing contact values.");
   }
   if (s.enabled.locations) {
@@ -3352,28 +3385,74 @@ function list(s, n) {
     return [];
   return normalSpaces(s).split(/;\s*/u).map((v) => n ? bounded(v, n) : text2(v, 100));
 }
-function marked(raw) {
-  const chunks = raw.split(" ~ ");
-  const value = chunks.shift().trim();
-  let evidence;
-  let inferred = false;
-  for (const suffix of chunks) {
-    if (suffix === "inferred" && !inferred) {
-      inferred = true;
+var SUFFIX_START = /(?:\s+~\s+|\s*~\s*(?=inferred(?:\s|$|~)|"))/iu;
+function readQuotedSuffix(raw, start) {
+  let i = start + 1;
+  while (i < raw.length) {
+    if (raw[i] === "\\") {
+      i += 2;
       continue;
     }
-    if (evidence !== undefined)
-      throw new Error("suffix");
-    const q = JSON.parse(suffix);
-    if (typeof q !== "string" || q.length < 3 || q.length > 800 || /[\r\n<\u0000]/u.test(q) || q.includes(" | "))
+    if (raw[i] === '"') {
+      const q = JSON.parse(raw.slice(start, i + 1));
+      if (typeof q !== "string" || q.length < 3 || q.length > 800 || /[\r\n<\u0000]/u.test(q) || q.includes(" | "))
+        throw new Error("quote");
+      return { quote: q, next: i + 1 };
+    }
+    i++;
+  }
+  throw new Error("quote");
+}
+function marked(raw) {
+  const hit = SUFFIX_START.exec(raw);
+  if (!hit)
+    return { value: raw.trim() };
+  const value = raw.slice(0, hit.index).trim();
+  let pos = hit.index + hit[0].length;
+  let evidence;
+  let inferred = false;
+  while (pos < raw.length) {
+    while (pos < raw.length && /\s/u.test(raw[pos]))
+      pos++;
+    const rest = raw.slice(pos);
+    if (/^inferred(?=\s|$|~)/iu.test(rest)) {
+      if (inferred)
+        throw new Error("suffix");
+      inferred = true;
+      pos += 8;
+    } else if (raw[pos] === '"') {
+      if (evidence !== undefined)
+        throw new Error("suffix");
+      const parsed = readQuotedSuffix(raw, pos);
+      evidence = parsed.quote;
+      pos = parsed.next;
+    } else
       throw new Error("quote");
-    evidence = q;
+    while (pos < raw.length && /\s/u.test(raw[pos]))
+      pos++;
+    if (pos < raw.length) {
+      if (raw[pos] !== "~")
+        throw new Error("suffix");
+      pos++;
+    }
   }
   return { value, ...evidence ? { evidence } : {}, ...inferred ? { inferred: true } : {} };
 }
+function listMarked(s, n) {
+  if (!s.trim())
+    return { items: [], inferred: false };
+  let inferred = false;
+  const items = normalSpaces(s).split(/;\s*/u).map((raw) => {
+    const stripped = stripInferredMarker(raw);
+    if (stripped.inferred)
+      inferred = true;
+    return n ? bounded(stripped.text, n) : text2(stripped.text, 100);
+  });
+  return { items, inferred };
+}
 var wrap = (value, m) => m.evidence || m.inferred ? { value, ...m.evidence ? { evidence: m.evidence } : {}, ...m.inferred ? { inferred: true } : {} } : value;
 var aliases = { event: "calendar", event_done: "calendar", call: "calls", bank: "bank", tx: "transactions", loc: "location", condition: "weather", c: "contacts", p: "locations", done: "plots" };
-var fields = { roles: "roles", phys: "physical", mood: "mood", pos: "position", thoughts: "thoughts" };
+var fields = { roles: "roles", phys: "physical", mood: "mood", pos: "position", thoughts: "thoughts", age: "age", pronouns: "pronouns", species: "species", appearance: "appearance", birthday: "birthday", hometown: "hometown" };
 var allowed = ["loc", "time", "date", "season", "weather", "condition", ...WEATHER_DETAILS, "present", "c", "p", "people", "items", "rules", "plots", "done", "call", "bank", "tx", "event", "event_done"];
 function parseShorthand(body, validate) {
   if (body.length > 64000)
@@ -3393,8 +3472,8 @@ function parseShorthand(body, validate) {
       continue;
     }
     const raw = row.raw.slice(colon + 1).trim();
-    const name = raw.split(" | ")[0].split(" ~ ")[0].trim();
-    const keyText = ["call", "tx"].includes(key) ? raw.split(" ~ ")[0].split(" | ").map(normalize).join(" | ") : normalize(name);
+    const name = raw.split(" | ")[0].split(SUFFIX_START)[0].trim();
+    const keyText = ["call", "tx"].includes(key) ? raw.split(SUFFIX_START)[0].split(" | ").map(normalize).join(" | ") : normalize(name);
     const id = ["c", "p", "people", "items", "rules", "plots", "done", "call", "bank", "tx", "event", "event_done"].includes(key) ? `${field}:${keyText}` : field;
     groups.set(id, [...groups.get(id) ?? [], { raw, key, line: row.line }]);
   }
@@ -3453,19 +3532,30 @@ function parseShorthand(body, validate) {
             continue;
           }
           const f = fields[k];
-          const value = f === "roles" ? list(m.value) : ["physical", "position", "mood"].includes(f) ? bounded(m.value, 12) : text2(m.value);
-          c[f] = wrap(value, m);
+          if (f === "roles" || f === "appearance") {
+            const lm = listMarked(m.value, f === "appearance" ? 12 : undefined);
+            c[f] = wrap(lm.items, { ...m, ...lm.inferred ? { inferred: true } : {} });
+          } else if (f === "age") {
+            const a = m.value.trim();
+            if (!/^\d{1,3}$/.test(a))
+              throw new Error("age");
+            c[f] = wrap(String(Number(a)), m);
+          } else {
+            const value = ["physical", "position", "mood", "pronouns", "species", "birthday", "hometown"].includes(f) ? bounded(m.value, 12) : text2(m.value);
+            c[f] = wrap(value, m);
+          }
         }
         if (attire.worn || attire.off) {
           if (!attire.worn || !attire.off)
             throw new Error("partial attire");
-          const worn = list(attire.worn.value, 6), removed = list(attire.off.value, 6);
+          const wornM = listMarked(attire.worn.value, 6), removedM = listMarked(attire.off.value, 6);
+          const worn = wornM.items, removed = removedM.items;
           if (!worn.length && !removed.length)
             throw new Error("empty attire");
           const quotes = [attire.worn.evidence, attire.off.evidence].filter(Boolean);
           if (new Set(quotes).size > 1)
             throw new Error("quotes");
-          c.attire = wrap({ worn, removed }, { evidence: quotes[0], inferred: attire.worn.inferred || attire.off.inferred });
+          c.attire = wrap({ worn, removed }, { evidence: quotes[0], inferred: attire.worn.inferred || attire.off.inferred || wornM.inferred || removedM.inferred });
         }
         data.contacts = [c];
       } else {
@@ -3568,7 +3658,12 @@ function change(key, raw) {
     if (!named(value.name) || value.wider !== undefined && !list2(value.wider))
       throw new Error("Invalid place");
     value = { name: value.name.trim(), wider: value.wider ?? [] };
-  } else if (["present", "roles"].includes(key)) {
+  } else if (key === "age") {
+    const rawAge = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+    if (!/^\d{1,3}$/.test(rawAge))
+      throw new Error("Invalid age");
+    value = String(Number(rawAge));
+  } else if (["present", "roles", "appearance"].includes(key)) {
     if (!list2(value))
       throw new Error("Invalid list");
     value = [...new Set(value.flatMap((x) => key === "present" ? x.split(/;\s*/u) : [x]).map((x) => x.trim()))];
@@ -3648,7 +3743,7 @@ function validateExpanded(input) {
       if (value)
         (patch.weatherDetails ??= {})[key] = value;
     }
-  for (const [key, allowed] of [["contacts", ["name", ...CONTACT_KEYS]], ["locations", ["name", "description", "relation", "evidence"]]]) {
+  for (const [key, allowed] of [["contacts", ["name", ...ALL_CONTACT_KEYS]], ["locations", ["name", "description", "relation", "evidence"]]]) {
     const entries = input[key];
     if (entries === undefined || entries === null)
       continue;
@@ -3664,7 +3759,7 @@ function validateExpanded(input) {
         if (entry.name.includes(";"))
           continue;
         const fields = {};
-        for (const field of CONTACT_KEYS)
+        for (const field of ALL_CONTACT_KEYS)
           if (entry[field] !== undefined) {
             const c = change(field, entry[field]);
             const concrete = (v) => {
@@ -3963,7 +4058,7 @@ function replay(document2, rows, playerNames, report, incremental) {
       const previouslyPlayer = document2.playerNames.some((n) => [edit.name, edit.rename].some((name) => typeof name === "string" && normalize(name) === normalize(n)));
       if (edit.target === "contact" && edit.playerAtEdit === undefined && nowPlayer && !previouslyPlayer)
         edit.playerAtEdit = false;
-      const replayEdit = edit.target === "contact" && edit.playerAtEdit === false && isRecord(edit.value) && nowPlayer ? { ...edit, value: Object.fromEntries(Object.entries(edit.value).filter(([key]) => ["physical", "position", "attire"].includes(key))) } : edit;
+      const replayEdit = edit.target === "contact" && edit.playerAtEdit === false && isRecord(edit.value) && nowPlayer ? { ...edit, value: Object.fromEntries(Object.entries(edit.value).filter(([key]) => ["physical", "position", "attire", ...EXTRA_CONTACT_KEYS].includes(key))) } : edit;
       const mapped = { ...replayEdit, index, ...replayEdit.name ? { name: replayEdit.target === "calendar" ? replayEdit.name : canonicalContact(next, replayEdit.name, index) } : {} };
       applyManual(state, mapped, players, tombstones, document2.settings.aiPlayerTexts);
     }
@@ -4193,8 +4288,12 @@ function applyAI(doc, patch, at, prose, players, tombstones, knownNotes) {
       state.contacts.push(contact);
     }
     contact.player = players.has(key);
-    for (const field of CONTACT_KEYS) {
-      if (contact.player && !["physical", "position", "attire"].includes(field))
+    const isMain = doc.contactInfo?.[key]?.kind === "Main" || contact.info?.kind === "Main";
+    for (const field of ALL_CONTACT_KEYS) {
+      const isExtra = EXTRA_CONTACT_KEYS.includes(field);
+      if (isExtra && (contact.player || isMain))
+        continue;
+      if (!isExtra && contact.player && !["physical", "position", "attire"].includes(field))
         continue;
       const c = update.fields[field];
       const inferenceKey = JSON.stringify([at.id, at.variant, key, field, c]);
@@ -4362,8 +4461,13 @@ function applyManualValue(state, edit, players, tombstones, allowPlayer = false)
     if (newKey !== key && state.contacts.some((c) => normalize(c.name) === newKey))
       throw new Error("A contact with that name already exists");
     for (const [field, raw] of Object.entries(edit.value)) {
-      if (!CONTACT_KEYS.includes(field) || contact.player && !["physical", "position", "attire"].includes(field))
+      const isExtra = EXTRA_CONTACT_KEYS.includes(field);
+      if (!ALL_CONTACT_KEYS.includes(field) || contact.player && !["physical", "position", "attire"].includes(field) && !(isExtra && !edit.source))
         throw new Error("Invalid player/contact field");
+      if (raw === null) {
+        delete contact.fields[field];
+        continue;
+      }
       const value = change(field, raw);
       if (value)
         contact.fields[field] = { value: value.value, by: edit.source ? "ai" : "user", at, inferred: false };
@@ -5077,7 +5181,7 @@ class PhoneStore {
           if (!existing && !resolved && notes.filter((n) => !n.resolved).length >= doc.settings.notesPerSection)
             throw new Error("This section is full. Delete a note to make room.");
         }
-        if (edit.target === "contact" && isRecord(edit.value) && doc.state.contacts.some((c) => c.player && [edit.name, edit.rename].some((n) => typeof n === "string" && normalize(n) === normalize(c.name))) && Object.keys(edit.value).some((k) => !["physical", "position", "attire"].includes(k)))
+        if (edit.target === "contact" && isRecord(edit.value) && doc.state.contacts.some((c) => c.player && [edit.name, edit.rename].some((n) => typeof n === "string" && normalize(n) === normalize(c.name))) && Object.keys(edit.value).some((k) => !["physical", "position", "attire", ...EXTRA_CONTACT_KEYS].includes(k)))
           throw Error("Invalid player/contact field");
         if (edit.target === "contact" && edit.remove) {
           for (const m of Object.values(doc.contactMerges ?? {}))

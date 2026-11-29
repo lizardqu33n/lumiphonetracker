@@ -1,4 +1,4 @@
-import {normalize,type Document,type Contact,type State} from "./model";
+import {EXTRA_CONTACT_KEYS,normalize,type Document,type Contact,type State} from "./model";
 import {emptyContactInfo,readContactInfo} from "./contact-info";
 import {fieldKey} from "./field-protection";
 export function contactMatches(name:string,contacts:Pick<Contact,"name">[]):{label:"Already exists"|"Maybe the same person";targets:string[]}|undefined {
@@ -15,7 +15,7 @@ export function projectMerges(doc:Document,index:number):void {
   if(index<m.index)continue;const source=state.contacts.find(c=>normalize(c.name)===normalize(m.from));if(!source)continue;
   const name=canonicalContact(doc,m.into,index===Infinity?Infinity:index+.1),key=normalize(name);let target=state.contacts.find(c=>normalize(c.name)===key);
   if(!target){target={...source,name};state.contacts.push(target);}else{for(const [f,v]of Object.entries(source.fields))if(!target.fields[f as keyof typeof target.fields])Object.assign(target.fields,{[f]:v});target.player=target.player||source.player;target.editedByUser=target.editedByUser||source.editedByUser;target.addedBySetup=target.addedBySetup||source.addedBySetup;target.lastSeen??=source.lastSeen;}
-  if(target.player)for(const f of Object.keys(target.fields))if(!["physical","position","attire"].includes(f))delete target.fields[f as keyof typeof target.fields];
+  if(target.player)for(const f of Object.keys(target.fields))if(!["physical","position","attire",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(f))delete target.fields[f as keyof typeof target.fields];
   state.contacts=state.contacts.filter(c=>c!==source);if(Array.isArray(state.scene.present?.value))state.scene.present!.value=[...new Set(state.scene.present!.value.map(n=>normalize(n)===normalize(m.from)?name:n))];
   for(const [id,v]of Object.entries(state.userVersions??{})){const [kind,n,section,f]=JSON.parse(id);if(kind==="contact"&&n===normalize(m.from)){const dest=fieldKey({target:"contact",name,field:f});if(!state.userVersions![dest])state.userVersions![dest]=v;delete state.userVersions![id];}}
  }

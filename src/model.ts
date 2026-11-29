@@ -4,17 +4,21 @@ import { isRecord } from "./shared";
 
 export const SCENE_KEYS = ["location", "time", "date", "present", "season"] as const;
 export const CONTACT_KEYS = ["roles", "physical", "mood", "position", "attire", "thoughts"] as const;
+export const EXTRA_CONTACT_KEYS = ["age", "pronouns", "species", "appearance", "birthday", "hometown"] as const;
+export const ALL_CONTACT_KEYS = [...CONTACT_KEYS, ...EXTRA_CONTACT_KEYS] as const;
 export const SECTIONS = ["people", "items", "rules", "plots", "misc"] as const;
 export const SWITCHES = [...SCENE_KEYS.map(k => `scene.${k}`), ...CONTACT_KEYS.map(k => `contacts.${k}`),
   ...SECTIONS.map(k => `notes.${k}`), "locations", ...Object.values(WEATHER_SWITCHES), "weather.time", "weather.date", "messages","calls","email","bank.balance","bank.transactions","calendar"] as const;
 export type SceneKey = typeof SCENE_KEYS[number];
 export type ContactKey = typeof CONTACT_KEYS[number];
+export type ExtraContactKey = typeof EXTRA_CONTACT_KEYS[number];
+export type AnyContactKey = typeof ALL_CONTACT_KEYS[number];
 export type Section = typeof SECTIONS[number];
 export type Value = string | string[] | { name: string; wider: string[] } | { worn: string[]; removed: string[] };
 export interface Origin { id: string; index: number; variant: string }
 export interface Cell { value: Value; by: "ai" | "user"; at: Origin; inferred: boolean }
 export interface Change { value: Value; evidence?: string; inferred?: boolean }
-export interface ContactPatch { name: string; fields: Partial<Record<ContactKey, Change>> }
+export interface ContactPatch { name: string; fields: Partial<Record<AnyContactKey, Change>> }
 export interface PlacePatch { name: string; description?: string; relation?: string; evidence?: string }
 export interface NotePatch { name: string; detail?: string; context?: string; resolved?: boolean; evidence?: string }
 export interface CallData {name:string;direction:"in"|"out"|"missed";time?:string;count?:number;source?:string;evidence?:string}
@@ -30,7 +34,7 @@ export interface Patch {
 }
 export interface TextData { from: string; text: string; time?: string; to?: string; group?:string }
 export interface SavedMessage extends TextData { authoredByUser?:boolean; originalFrom?:string;originalTo?:string; id: string; direction: "incoming" | "outgoing"; at: Origin; date?:string }
-export interface Contact { info?:ContactInfo;matchHint?:string;name: string; player: boolean; fields: Partial<Record<ContactKey, Cell>>; lastSeen?: string; editedByUser?: boolean; addedBySetup?:boolean }
+export interface Contact { info?:ContactInfo;matchHint?:string;name: string; player: boolean; fields: Partial<Record<AnyContactKey, Cell>>; lastSeen?: string; editedByUser?: boolean; addedBySetup?:boolean }
 export interface Place { name: string; description: string; relation: string; at: Origin; by: "ai" | "user"; updated: boolean }
 export interface Note { name: string; detail: string; context: string; resolved: boolean; sendToAI: boolean;
   at: Origin; by: "ai" | "user"; addedByUser: boolean; updated: boolean }

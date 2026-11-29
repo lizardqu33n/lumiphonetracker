@@ -9,7 +9,7 @@ export function wordingGroup(line:string):string {
  if(line.startsWith("Calendar tracks "))return "Calendar";
  if(line.startsWith("Notes ")||line.startsWith("Full sections "))return "Notes";
  if(line.startsWith("Locations stores "))return "Locations";
- if(line.startsWith("Contacts tracks ")||line.startsWith("For the player character")||line.startsWith("For EMPTY NPC contact")||line.startsWith("Never infer missing contact"))return "Contacts";
+ if(line.startsWith("Contacts tracks ")||line.startsWith("Optional NPC extras")||line.startsWith("Player: phys")||line.startsWith("For the player character")||line.startsWith("For EMPTY NPC contact")||line.startsWith("Never infer missing contact"))return "Contacts";
  if(line.startsWith("Calls logs ")||line.startsWith("Log only NEW actual calls")||line.startsWith("Log player outgoing calls"))return "Calls";
  if(line.startsWith("Bank records "))return "Bank";
  if(line.startsWith("Email logs ")||line.startsWith("Write player emails")||line.startsWith("NEVER write emails"))return "Email";
@@ -44,7 +44,7 @@ export function composeWording(doc:Document,target:WordingTarget,lines:string[],
  // Escape native macro delimiters in editable prose; no recursive evaluation.
  prose=prose.replaceAll("{{","{ {").replaceAll("}}","} }");let inserted=false;
  prose=prose.replaceAll(SYNTAX_TOKEN,()=>{if(inserted)return "";inserted=true;return syntax;});
- const safety=[...(doc.settings.apps.Contacts?["Phone/email/relationship/custom contact details are user or wizard confirmed only; never create or change them."]:[]),`Use ONLY these enabled fields: ${Object.entries(doc.settings.enabled).filter(([,on])=>on).map(([k])=>k).join(", ")}. Omit every other field.`,
+ const safety=[...(doc.settings.apps.Contacts?["Phone/email/relationship/custom details are user/wizard-only; optional NPC extras (age/pronouns/species/appearance/birthday/hometown) only when stated."]:[]),`Use ONLY these enabled fields: ${Object.entries(doc.settings.enabled).filter(([,on])=>on).map(([k])=>k).join(", ")}. Omit every other field.`,
  ...((doc.settings.enabled.messages||doc.settings.enabled.email||doc.settings.enabled.calls)?[doc.settings.aiPlayerTexts?"Player entries only when actually established.":`NEVER write ${[doc.settings.enabled.messages?"texts":"",doc.settings.enabled.email?"emails":"",doc.settings.enabled.calls?"outgoing calls":""].filter(Boolean).join(", ")} from the player; never invent player replies.`]:[]),
  doc.settings.allowAIUserEdits?'Unlocked user-edited fields only: new stated facts need ~ "exact quote of new narrated change"; p/notes use record end. Never change locked fields.':"Never replace user-edited or locked fields.",
  doc.settings.inferMissing?"Inference only for empty NPC contact fields, marked inferred.":"Never infer missing details.",
