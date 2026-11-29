@@ -2568,7 +2568,7 @@ class PhoneView {
         b.append(emptyBtn);
       }
     } else {
-      let text = valueText(cell) || "Not established in the story. Tap to add.";
+      let text = valueText(cell) || "—";
       if (key === "roles" && Array.isArray(cell?.value))
         text = cell.value.join(" / ") || "No roles listed.";
       b.append(el("span", "lpt-field-value", text));
@@ -2858,6 +2858,8 @@ class PhoneView {
     const info = contactInfoFor(this.doc, c), page = el("section", `lpt-card lpt-contact-page is-open ${info.kind === "Main" ? "is-main" : "is-npc"}`);
     parent.append(page);
     const nav = el("header", "lpt-contact-nav");
+    if (c.player)
+      nav.append(el("span", "lpt-marker lpt-contact-you", "You"));
     nav.append(button("Edit", "lpt-button lpt-contact-edit", () => this.contactForm(page, c)));
     page.append(nav);
     const hero = el("div", "lpt-contact-hero");
@@ -2866,8 +2868,6 @@ class PhoneView {
     for (const role of [info.kind, ...Array.isArray(c.fields.roles?.value) && this.enabled("contacts.roles") ? c.fields.roles.value : []])
       chips.append(el("span", "lpt-contact-chip", role));
     hero.append(chips);
-    if (c.player)
-      hero.append(el("span", "lpt-marker", "You"));
     if (c.editedByUser)
       hero.append(el("span", "lpt-marker", "Edited by you"));
     else if (c.addedBySetup)
@@ -3226,8 +3226,18 @@ class PhoneView {
       summary.append(el("span", "lpt-marker", "added by you"));
     if (note.by === "user" && (!note.addedByUser || note.updated))
       summary.append(el("span", "lpt-marker", "edited by you"));
-    if (note.updated)
-      summary.append(el("span", "lpt-marker", "Updated"));
+    if (note.updated) {
+      const badge = el("span", "lpt-marker lpt-note-updated");
+      badge.title = "Updated";
+      badge.setAttribute("aria-label", "Updated");
+      const img = el("img", "lpt-updated-icon");
+      img.src = UI_ICONS.refresh;
+      img.alt = "";
+      img.draggable = false;
+      img.setAttribute("aria-hidden", "true");
+      badge.append(img);
+      summary.append(badge);
+    }
     const body = el("div", "lpt-card-body");
     const full = el("div", "lpt-note-full");
     for (const field of ["detail", "context"]) {
@@ -7228,6 +7238,154 @@ var styles_default = `/* =======================================================
   font-family: var(--lpt-pixel-font);\r
   font-size: 13px;\r
   font-weight: 700;\r
+}\r
+\r
+/* ==========================================================================\r
+   Pass 2b Polish: Scene spacing/clipping, square portraits, You top-left,\r
+   Contact/Location padding, headerless line, readable clock digits,\r
+   frameless Back/Home soft keys, Notes updated icon & tighter spacing.\r
+   ========================================================================== */\r
+.lpt-root {\r
+  --lpt-portrait-radius: 7px;\r
+}\r
+\r
+/* Remove horizontal divider under app header */\r
+.lpt-header {\r
+  border-bottom: 0;\r
+}\r
+\r
+/* Readable tabular clock digits (prevent 5 looking like 8 in Pixelify Sans) */\r
+.lpt-story-strip,\r
+.lpt-weather .lpt-weather-chip,\r
+.lpt-outer-time {\r
+  font-family: var(--lpt-body-font);\r
+  font-variant-numeric: tabular-nums;\r
+  font-weight: 700;\r
+}\r
+.lpt-weather .lpt-weather-chip {\r
+  font-size: 19px;\r
+  letter-spacing: 0.02em;\r
+}\r
+\r
+/* Frameless Back & Home soft keys */\r
+.lpt-root .lpt-softkeys .lpt-softkey-back,\r
+.lpt-root .lpt-softkey-home {\r
+  border: 0;\r
+  background: transparent;\r
+  box-shadow: none;\r
+}\r
+.lpt-root .lpt-softkeys .lpt-softkey-back:hover:not(:disabled),\r
+.lpt-root .lpt-softkey-home:hover:not(:disabled) {\r
+  background: color-mix(in srgb, var(--lpt-accent) 16%, transparent);\r
+}\r
+\r
+/* Scene layout: compact TIME/DATE and prevent HERE NOW bottom clipping */\r
+.lpt-scene {\r
+  display: flex;\r
+  flex-direction: column;\r
+  gap: 8px;\r
+  padding-bottom: 12px;\r
+}\r
+.lpt-scene-when {\r
+  gap: 8px;\r
+  border-bottom: 0;\r
+  align-items: stretch;\r
+}\r
+.lpt-scene-when > .lpt-field-unit + .lpt-field-unit {\r
+  border-left: 1.5px solid var(--lpt-pixel-border);\r
+}\r
+.lpt-scene > .lpt-field-unit:not(:has(> .lpt-location)) {\r
+  border-bottom: 1.5px solid var(--lpt-pixel-border);\r
+  overflow: visible;\r
+}\r
+.lpt-content {\r
+  padding-bottom: 18px;\r
+}\r
+\r
+/* Contact detail: square portrait, You top-left, comfortable padding, compact Merge button */\r
+.lpt-contact-page {\r
+  padding: 12px 14px;\r
+}\r
+.lpt-contact-nav:has(.lpt-contact-you) {\r
+  justify-content: space-between;\r
+}\r
+.lpt-contact-hero .lpt-portrait {\r
+  border-radius: 8px;\r
+  border: 1.5px solid var(--lpt-pixel-border-strong);\r
+}\r
+.lpt-contact-info-row {\r
+  padding: 8px 2px;\r
+  gap: 4px;\r
+}\r
+.lpt-contact-actions {\r
+  margin-top: 8px;\r
+  padding-top: 8px;\r
+}\r
+.lpt-contact-actions .lpt-button {\r
+  min-height: 28px !important;\r
+  padding: 4px 10px !important;\r
+  font-size: 12px !important;\r
+}\r
+\r
+/* Locations & Notes card bodies: generous inner padding */\r
+.lpt-card-body,\r
+.lpt-place .lpt-card-body {\r
+  padding: 12px 14px;\r
+}\r
+.lpt-note .lpt-card-body {\r
+  padding: 8px 14px 12px;\r
+}\r
+\r
+/* Make all icon-only action buttons fit their pixel icons cleanly */\r
+.lpt-root :is(.lpt-image-action, .lpt-icon-action, .lpt-field-lock, .lpt-field-restore, .lpt-add, .lpt-delete, .lpt-edit, .lpt-contact-edit):has(> img:only-child) {\r
+  width: 34px;\r
+  height: 34px;\r
+  min-width: 34px;\r
+  min-height: 34px;\r
+  padding: 4px;\r
+  display: inline-grid;\r
+  place-items: center;\r
+  border-radius: 5px;\r
+}\r
+.lpt-root :is(.lpt-image-action, .lpt-icon-action, .lpt-field-lock, .lpt-field-restore, .lpt-add, .lpt-delete, .lpt-edit, .lpt-contact-edit) > img:only-child {\r
+  width: 22px;\r
+  height: 22px;\r
+  object-fit: contain;\r
+  image-rendering: pixelated;\r
+}\r
+\r
+/* Notes: compact Updated pixel icon badge & tighter spacing below '+' button */\r
+.lpt-note > .lpt-summary {\r
+  display: flex;\r
+  align-items: center;\r
+  justify-content: space-between;\r
+  gap: 8px;\r
+}\r
+.lpt-note-updated {\r
+  display: inline-grid;\r
+  place-items: center;\r
+  padding: 2px;\r
+  border: 0 !important;\r
+  background: transparent !important;\r
+  box-shadow: none !important;\r
+  flex: none;\r
+}\r
+.lpt-updated-icon {\r
+  width: 18px;\r
+  height: 18px;\r
+  display: block;\r
+  object-fit: contain;\r
+  image-rendering: pixelated;\r
+}\r
+.lpt-note-section {\r
+  margin-bottom: 6px;\r
+}\r
+.lpt-note-section > .lpt-section-body {\r
+  padding: 6px 2px 0;\r
+}\r
+.lpt-section-add-row {\r
+  padding: 2px 2px 0;\r
+  margin: 0;\r
 }\r
 `;
 

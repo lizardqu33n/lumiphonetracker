@@ -22,6 +22,7 @@ import { activityReceipt,activityUnread } from "./activity";
 import { APPS, defaultPreferences, type App, type Preferences } from "./preferences";
 import { prepareCustomCSS } from "./custom-css";
 import { LAUNCHER_ICON } from "./launcher-icon";
+import { UI_ICONS } from "./ui-icons";
 import { HOME_ICONS, type IconNode } from "./icons";
 import { conversations, emptyReads, isUnread, receipt, threadKey, type Conversation, type ReadState } from "./messages";
 import { isRecord, normalSpaces } from "./shared";
@@ -450,7 +451,7 @@ export class PhoneView {
       }
       if (cell.value.length) b.append(list); else { const emptyBtn = el("button", "lpt-field-value lpt-present-empty", "No one listed. Tap to add."); emptyBtn.type = "button"; emptyBtn.addEventListener("click", openEdit); b.append(emptyBtn); }
     } else {
-      let text = valueText(cell) || "Not established in the story. Tap to add.";
+      let text = valueText(cell) || "—";
       if (key === "roles" && Array.isArray(cell?.value)) text = cell.value.join(" / ") || "No roles listed.";
       b.append(el("span", "lpt-field-value", text));
       const v = cell?.value;
@@ -607,8 +608,8 @@ export class PhoneView {
   }
   private contactPage(parent:HTMLElement,c:Contact):void {
     const info=contactInfoFor(this.doc!,c),page=el("section",`lpt-card lpt-contact-page is-open ${info.kind==="Main"?"is-main":"is-npc"}`);parent.append(page);
-    const nav=el("header","lpt-contact-nav");nav.append(button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
-    const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");for(const role of [info.kind,...(Array.isArray(c.fields.roles?.value)&&this.enabled("contacts.roles")?c.fields.roles.value:[])])chips.append(el("span","lpt-contact-chip",role));hero.append(chips);if(c.player)hero.append(el("span","lpt-marker","You"));if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
+    const nav=el("header","lpt-contact-nav");if(c.player)nav.append(el("span","lpt-marker lpt-contact-you","You"));nav.append(button("Edit","lpt-button lpt-contact-edit",()=>this.contactForm(page,c)));page.append(nav);
+    const hero=el("div","lpt-contact-hero");hero.append(this.portrait(c.name,c.player),el("h2","lpt-contact-name lpt-card-title",c.name));const chips=el("div","lpt-contact-chips");for(const role of [info.kind,...(Array.isArray(c.fields.roles?.value)&&this.enabled("contacts.roles")?c.fields.roles.value:[])])chips.append(el("span","lpt-contact-chip",role));hero.append(chips);if(c.editedByUser)hero.append(el("span","lpt-marker","Edited by you"));else if(c.addedBySetup)hero.append(el("span","lpt-marker lpt-setup-origin","Added by setup wizard"));
     if(this.doc!.settings.apps.Notes&&this.doc!.state.notes.people.some(n=>!n.resolved&&normalize(n.name)===normalize(c.name))){const inNotes=el("button","lpt-cross-link","In Notes");inNotes.type="button";inNotes.title="View in Notes";inNotes.addEventListener("click",()=>this.navigate("Notes"));hero.append(inNotes);}
     page.append(hero);
     if(c.matchHint)page.append(el("p","lpt-contact-match-hint",c.matchHint));if(contactDuplicates(this.doc!.contactInfo??{}))page.append(el("p","lpt-contact-duplicate-warning","Duplicate phone number or email address. Matching will not choose between them."));
@@ -723,7 +724,7 @@ export class PhoneView {
     summary.append(el("span", "lpt-note-line", note.name));
     if (note.addedByUser) summary.append(el("span", "lpt-marker", "added by you"));
     if (note.by === "user" && (!note.addedByUser || note.updated)) summary.append(el("span", "lpt-marker", "edited by you"));
-    if (note.updated) summary.append(el("span", "lpt-marker", "Updated"));
+    if (note.updated) { const badge = el("span", "lpt-marker lpt-note-updated"); badge.title = "Updated"; badge.setAttribute("aria-label", "Updated"); const img = el("img", "lpt-updated-icon"); img.src = UI_ICONS.refresh; img.alt = ""; img.draggable = false; img.setAttribute("aria-hidden", "true"); badge.append(img); summary.append(badge); }
     const body = el("div", "lpt-card-body");
     const full=el("div","lpt-note-full");
     for(const field of ["detail","context"] as const) {

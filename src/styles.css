@@ -3401,3 +3401,151 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Pass 2b Polish: Scene spacing/clipping, square portraits, You top-left,
+   Contact/Location padding, headerless line, readable clock digits,
+   frameless Back/Home soft keys, Notes updated icon & tighter spacing.
+   ========================================================================== */
+.lpt-root {
+  --lpt-portrait-radius: 7px;
+}
+
+/* Remove horizontal divider under app header */
+.lpt-header {
+  border-bottom: 0;
+}
+
+/* Readable tabular clock digits (prevent 5 looking like 8 in Pixelify Sans) */
+.lpt-story-strip,
+.lpt-weather .lpt-weather-chip,
+.lpt-outer-time {
+  font-family: var(--lpt-body-font);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.lpt-weather .lpt-weather-chip {
+  font-size: 19px;
+  letter-spacing: 0.02em;
+}
+
+/* Frameless Back & Home soft keys */
+.lpt-root .lpt-softkeys .lpt-softkey-back,
+.lpt-root .lpt-softkey-home {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.lpt-root .lpt-softkeys .lpt-softkey-back:hover:not(:disabled),
+.lpt-root .lpt-softkey-home:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lpt-accent) 16%, transparent);
+}
+
+/* Scene layout: compact TIME/DATE and prevent HERE NOW bottom clipping */
+.lpt-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.lpt-scene-when {
+  gap: 8px;
+  border-bottom: 0;
+  align-items: stretch;
+}
+.lpt-scene-when > .lpt-field-unit + .lpt-field-unit {
+  border-left: 1.5px solid var(--lpt-pixel-border);
+}
+.lpt-scene > .lpt-field-unit:not(:has(> .lpt-location)) {
+  border-bottom: 1.5px solid var(--lpt-pixel-border);
+  overflow: visible;
+}
+.lpt-content {
+  padding-bottom: 18px;
+}
+
+/* Contact detail: square portrait, You top-left, comfortable padding, compact Merge button */
+.lpt-contact-page {
+  padding: 12px 14px;
+}
+.lpt-contact-nav:has(.lpt-contact-you) {
+  justify-content: space-between;
+}
+.lpt-contact-hero .lpt-portrait {
+  border-radius: 8px;
+  border: 1.5px solid var(--lpt-pixel-border-strong);
+}
+.lpt-contact-info-row {
+  padding: 8px 2px;
+  gap: 4px;
+}
+.lpt-contact-actions {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.lpt-contact-actions .lpt-button {
+  min-height: 28px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+
+/* Locations & Notes card bodies: generous inner padding */
+.lpt-card-body,
+.lpt-place .lpt-card-body {
+  padding: 12px 14px;
+}
+.lpt-note .lpt-card-body {
+  padding: 8px 14px 12px;
+}
+
+/* Make all icon-only action buttons fit their pixel icons cleanly */
+.lpt-root :is(.lpt-image-action, .lpt-icon-action, .lpt-field-lock, .lpt-field-restore, .lpt-add, .lpt-delete, .lpt-edit, .lpt-contact-edit):has(> img:only-child) {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+}
+.lpt-root :is(.lpt-image-action, .lpt-icon-action, .lpt-field-lock, .lpt-field-restore, .lpt-add, .lpt-delete, .lpt-edit, .lpt-contact-edit) > img:only-child {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Notes: compact Updated pixel icon badge & tighter spacing below '+' button */
+.lpt-note > .lpt-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lpt-note-updated {
+  display: inline-grid;
+  place-items: center;
+  padding: 2px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  flex: none;
+}
+.lpt-updated-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.lpt-note-section {
+  margin-bottom: 6px;
+}
+.lpt-note-section > .lpt-section-body {
+  padding: 6px 2px 0;
+}
+.lpt-section-add-row {
+  padding: 2px 2px 0;
+  margin: 0;
+}
