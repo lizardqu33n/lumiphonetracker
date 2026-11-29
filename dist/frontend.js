@@ -2911,8 +2911,6 @@ class PhoneView {
         this.fieldControls(row, { target: "contact", name: c.name, field: key }, FIELD_NAMES[key]);
         extra.append(row);
       }
-    if (c.fields.roles && !c.player)
-      this.fieldControls(extra, { target: "contact", name: c.name, field: "roles" }, "Roles");
     page.append(extra);
     const contactActions = el("div", "lpt-contact-actions");
     page.append(contactActions);
@@ -3178,15 +3176,6 @@ class PhoneView {
       const summary = el("summary", "lpt-summary lpt-section-header");
       const count = this.doc.state.notes[key].filter((n) => !n.resolved).length;
       summary.append(el("span", "lpt-section-title", SECTION_NAMES[key]), el("span", "lpt-counter", `${count}/${this.doc.settings.notesPerSection}`));
-      const add = button("+ Add", "lpt-add", () => {
-        group.open = true;
-        this.noteForm(body, key);
-      });
-      add.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-      summary.append(add);
       const body = el("div", "lpt-section-body");
       group.append(summary, body);
       const notes = this.doc.state.notes[key];
@@ -3194,6 +3183,13 @@ class PhoneView {
         this.noteCard(body, key, note);
       if (!notes.filter((n) => !n.resolved).length)
         this.empty(`No ${SECTION_NAMES[key].toLocaleLowerCase()} yet. Add one, or let the story establish it.`, body);
+      const addRow = el("div", "lpt-section-add-row");
+      const add = button("+ Add", "lpt-add", () => {
+        group.open = true;
+        this.noteForm(body, key);
+      });
+      addRow.append(add);
+      body.append(addRow);
       const resolved = notes.filter((n) => n.resolved);
       if (resolved.length) {
         const old = el("details", "lpt-resolved");
@@ -6286,7 +6282,9 @@ var styles_default = `/* =======================================================
   outline-offset: 2px;\r
 }\r
 .lpt-place > .lpt-summary {\r
-  padding-left: 34px;\r
+  display: flex;\r
+  align-items: center;\r
+  padding: 8px 10px 8px calc(var(--lpt-icon-size) + 14px);\r
 }\r
 .lpt-note-section {\r
   border: 0;\r
@@ -6898,35 +6896,56 @@ var styles_default = `/* =======================================================
 \r
 /* Closed-phone display: one button, no clock timer or separate overlay. */\r
 .lpt-root {\r
-  --lpt-outer-width: 174px;\r
+  --lpt-outer-width: 150px;\r
   --lpt-outer-height: auto;\r
-  --lpt-outer-art-width: 34px;\r
-  --lpt-outer-gap: 6px;\r
-  --lpt-outer-padding: 5px 9px;\r
+  --lpt-outer-art-width: 44px;\r
+  --lpt-outer-gap: 3px;\r
+  --lpt-outer-padding: 3px 8px;\r
   --lpt-outer-bg: var(--lpt-card-bg);\r
   --lpt-outer-color: var(--lpt-text);\r
   --lpt-outer-border: var(--lpt-accent);\r
-  --lpt-outer-radius: 12px;\r
-  --lpt-outer-font-size: 12px;\r
-  --lpt-outer-time-size: 13px;\r
-  --lpt-outer-icon-size: 16px;\r
+  --lpt-outer-radius: 10px;\r
+  --lpt-outer-font-size: 11px;\r
+  --lpt-outer-time-size: 12px;\r
+  --lpt-outer-icon-size: 14px;\r
 }\r
 .lpt-launcher.has-outer-display {\r
   width:max-content;max-width:var(--lpt-outer-width);height:var(--lpt-outer-height);\r
   min-width:44px;min-height:44px;\r
-  grid-template-columns:var(--lpt-outer-art-width) minmax(0,max-content);\r
+  grid-template-columns:minmax(0,max-content);\r
+  grid-template-rows:auto auto;\r
+  justify-items:center;\r
   align-items:center;\r
   gap:var(--lpt-outer-gap);\r
-  font-family:var(--lpt-font);text-align:left;\r
+  font-family:var(--lpt-font);text-align:center;\r
 }\r
 .lpt-launcher.has-outer-display > .lpt-launcher-image {width:var(--lpt-outer-art-width);height:var(--lpt-outer-art-width);object-fit:contain;}\r
 .lpt-outer-screen {\r
-  display:flex;flex-direction:column;justify-content:center;gap:2px;\r
-  width:100%;height:100%;min-width:0;box-sizing:border-box;\r
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;\r
+  width:auto;max-width:100%;height:auto;min-width:0;box-sizing:border-box;\r
   padding:var(--lpt-outer-padding);border:1px solid var(--lpt-outer-border);\r
   border-radius:var(--lpt-outer-radius);background:var(--lpt-outer-bg);color:var(--lpt-outer-color);\r
-  font-size:var(--lpt-outer-font-size);line-height:1.2;\r
+  font-size:var(--lpt-outer-font-size);line-height:1.15;\r
 }\r
+/* Centered app header, larger Weather clock, larger Contacts heading, Notes add row */\r
+.lpt-header:not(:has(.lpt-heading[hidden])) {\r
+  display:grid;\r
+  grid-template-columns:36px minmax(0,1fr) 36px;\r
+  align-items:center;\r
+}\r
+.lpt-header:not(:has(.lpt-heading[hidden])) > .lpt-heading {\r
+  grid-column:2;\r
+  text-align:center;\r
+}\r
+.lpt-header:not(:has(.lpt-heading[hidden])) > .lpt-close {\r
+  grid-column:3;\r
+  justify-self:end;\r
+}\r
+.lpt-weather-chips {gap:8px;margin-block:8px;}\r
+.lpt-weather .lpt-weather-chip {padding:6px 14px;font-size:18px;font-weight:700;line-height:1.2;}\r
+.lpt-contact-list-title {font-size:17px;}\r
+.lpt-contact-letter {font-size:13px;}\r
+.lpt-section-add-row {display:flex;justify-content:flex-end;padding:6px 2px 2px;}\r
 .lpt-outer-time {font-size:var(--lpt-outer-time-size);font-weight:var(--lpt-strong-weight);}\r
 .lpt-outer-row {display:flex;align-items:center;gap:3px;min-width:0;}\r
 .lpt-outer-time,.lpt-outer-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\r

@@ -616,7 +616,7 @@ export class PhoneView {
     if(this.doc!.settings.apps.Messages)line("Phone",info.phone,()=>{this.selectedContact=null;this.selectedText=normalize(c.name);this.navigate("Messages");this.markVisibleConversation();},"message");
     if(this.doc!.settings.apps.Email)line("Email",info.email,()=>{this.selectedContact=null;this.navigate("Email");},"email");
     line("Relationship type",info.relationship);for(const d of info.details)line(d.label,d.value);
-    const extra=el("div","lpt-contact-extra");for(const key of CONTACT_KEYS)if(key!=="roles"&&this.enabled(`contacts.${key}`)&&c.fields[key]&&(!c.player||["physical","position","attire"].includes(key))){const row=el("div","lpt-contact-info-row");row.append(el("span","lpt-contact-info-label",FIELD_NAMES[key]),el("span","lpt-contact-info-value",key==="attire"&&c.fields.attire&&typeof c.fields.attire.value==="object"&&"worn" in c.fields.attire.value?(c.fields.attire.value.worn.join(" · ")||"None listed"):valueText(c.fields[key])));this.fieldControls(row,{target:"contact",name:c.name,field:key},FIELD_NAMES[key]);extra.append(row);}if(c.fields.roles&&!c.player)this.fieldControls(extra,{target:"contact",name:c.name,field:"roles"},"Roles");page.append(extra);const contactActions=el("div","lpt-contact-actions");page.append(contactActions);this.mergeContactUI(contactActions,c);
+    const extra=el("div","lpt-contact-extra");for(const key of CONTACT_KEYS)if(key!=="roles"&&this.enabled(`contacts.${key}`)&&c.fields[key]&&(!c.player||["physical","position","attire"].includes(key))){const row=el("div","lpt-contact-info-row");row.append(el("span","lpt-contact-info-label",FIELD_NAMES[key]),el("span","lpt-contact-info-value",key==="attire"&&c.fields.attire&&typeof c.fields.attire.value==="object"&&"worn" in c.fields.attire.value?(c.fields.attire.value.worn.join(" · ")||"None listed"):valueText(c.fields[key])));this.fieldControls(row,{target:"contact",name:c.name,field:key},FIELD_NAMES[key]);extra.append(row);}page.append(extra);const contactActions=el("div","lpt-contact-actions");page.append(contactActions);this.mergeContactUI(contactActions,c);
     if(this.doc!.settings.apps.Messages&&!info.phone){const b=button("","lpt-button lpt-contact-link",()=>{this.selectedContact=null;this.selectedText=normalize(c.name);this.navigate("Messages");this.markVisibleConversation();});b.setAttribute("aria-label","Message");b.title="Message";b.prepend(this.contactIcon("message"));contactActions.append(b);}
   }
   private contactForm(parent:HTMLElement,contact?:Contact):void {
@@ -702,12 +702,13 @@ export class PhoneView {
       const summary = el("summary", "lpt-summary lpt-section-header");
       const count = this.doc!.state.notes[key].filter(n => !n.resolved).length;
       summary.append(el("span", "lpt-section-title", SECTION_NAMES[key]), el("span", "lpt-counter", `${count}/${this.doc!.settings.notesPerSection}`));
-      const add = button("+ Add", "lpt-add", () => { group.open = true; this.noteForm(body, key); });
-      add.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); }); summary.append(add);
       const body = el("div", "lpt-section-body"); group.append(summary, body);
       const notes = this.doc!.state.notes[key];
       for (const note of notes.filter(n => !n.resolved)) this.noteCard(body, key, note);
       if (!notes.filter(n => !n.resolved).length) this.empty(`No ${SECTION_NAMES[key].toLocaleLowerCase()} yet. Add one, or let the story establish it.`, body);
+      const addRow = el("div", "lpt-section-add-row");
+      const add = button("+ Add", "lpt-add", () => { group.open = true; this.noteForm(body, key); });
+      addRow.append(add); body.append(addRow);
       const resolved = notes.filter(n => n.resolved);
       if (resolved.length) {
         const old = el("details", "lpt-resolved"); old.append(el("summary", "lpt-summary", `Resolved (${resolved.length})`));

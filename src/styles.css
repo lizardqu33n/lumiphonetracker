@@ -2469,7 +2469,9 @@
   outline-offset: 2px;
 }
 .lpt-place > .lpt-summary {
-  padding-left: 34px;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px 8px calc(var(--lpt-icon-size) + 14px);
 }
 .lpt-note-section {
   border: 0;
@@ -3081,35 +3083,56 @@
 
 /* Closed-phone display: one button, no clock timer or separate overlay. */
 .lpt-root {
-  --lpt-outer-width: 174px;
+  --lpt-outer-width: 150px;
   --lpt-outer-height: auto;
-  --lpt-outer-art-width: 34px;
-  --lpt-outer-gap: 6px;
-  --lpt-outer-padding: 5px 9px;
+  --lpt-outer-art-width: 44px;
+  --lpt-outer-gap: 3px;
+  --lpt-outer-padding: 3px 8px;
   --lpt-outer-bg: var(--lpt-card-bg);
   --lpt-outer-color: var(--lpt-text);
   --lpt-outer-border: var(--lpt-accent);
-  --lpt-outer-radius: 12px;
-  --lpt-outer-font-size: 12px;
-  --lpt-outer-time-size: 13px;
-  --lpt-outer-icon-size: 16px;
+  --lpt-outer-radius: 10px;
+  --lpt-outer-font-size: 11px;
+  --lpt-outer-time-size: 12px;
+  --lpt-outer-icon-size: 14px;
 }
 .lpt-launcher.has-outer-display {
   width:max-content;max-width:var(--lpt-outer-width);height:var(--lpt-outer-height);
   min-width:44px;min-height:44px;
-  grid-template-columns:var(--lpt-outer-art-width) minmax(0,max-content);
+  grid-template-columns:minmax(0,max-content);
+  grid-template-rows:auto auto;
+  justify-items:center;
   align-items:center;
   gap:var(--lpt-outer-gap);
-  font-family:var(--lpt-font);text-align:left;
+  font-family:var(--lpt-font);text-align:center;
 }
 .lpt-launcher.has-outer-display > .lpt-launcher-image {width:var(--lpt-outer-art-width);height:var(--lpt-outer-art-width);object-fit:contain;}
 .lpt-outer-screen {
-  display:flex;flex-direction:column;justify-content:center;gap:2px;
-  width:100%;height:100%;min-width:0;box-sizing:border-box;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  width:auto;max-width:100%;height:auto;min-width:0;box-sizing:border-box;
   padding:var(--lpt-outer-padding);border:1px solid var(--lpt-outer-border);
   border-radius:var(--lpt-outer-radius);background:var(--lpt-outer-bg);color:var(--lpt-outer-color);
-  font-size:var(--lpt-outer-font-size);line-height:1.2;
+  font-size:var(--lpt-outer-font-size);line-height:1.15;
 }
+/* Centered app header, larger Weather clock, larger Contacts heading, Notes add row */
+.lpt-header:not(:has(.lpt-heading[hidden])) {
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr) 36px;
+  align-items:center;
+}
+.lpt-header:not(:has(.lpt-heading[hidden])) > .lpt-heading {
+  grid-column:2;
+  text-align:center;
+}
+.lpt-header:not(:has(.lpt-heading[hidden])) > .lpt-close {
+  grid-column:3;
+  justify-self:end;
+}
+.lpt-weather-chips {gap:8px;margin-block:8px;}
+.lpt-weather .lpt-weather-chip {padding:6px 14px;font-size:18px;font-weight:700;line-height:1.2;}
+.lpt-contact-list-title {font-size:17px;}
+.lpt-contact-letter {font-size:13px;}
+.lpt-section-add-row {display:flex;justify-content:flex-end;padding:6px 2px 2px;}
 .lpt-outer-time {font-size:var(--lpt-outer-time-size);font-weight:var(--lpt-strong-weight);}
 .lpt-outer-row {display:flex;align-items:center;gap:3px;min-width:0;}
 .lpt-outer-time,.lpt-outer-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
