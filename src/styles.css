@@ -7,40 +7,44 @@
    ========================================================================== */
 
 .lpt-root {
-  /* ---- PALETTE (change these first) ---- */
-  --lpt-outline: #420642;
-  --lpt-lilac-1: #dec6f6;
-  --lpt-lilac-2: #d2aef6;
-  --lpt-lilac-3: #c696f6;
-  --lpt-pink-1: #f6a2d2;
-  --lpt-pink-2: #f67ec6;
-  --lpt-blue: #a2d2f6;
-  --lpt-yellow: #f6de8a;
-  --lpt-hot-pink: #c2187f;
+  /* ---- PALETTE (follows Lumiverse theme / character-aware accent with Y2K fallbacks) ---- */
+  --lpt-theme-accent: var(--lumiverse-accent, #d2aef6);
+  --lpt-theme-accent-fg: var(--lumiverse-accent-fg, #17131e);
+  --lpt-theme-fill: var(--lumiverse-fill, #1f0f2e);
+  --lpt-theme-subtle: var(--lumiverse-fill-subtle, #2e1743);
+  --lpt-outline: color-mix(in srgb, var(--lpt-theme-fill) 72%, #000000 28%);
+  --lpt-lilac-1: color-mix(in srgb, var(--lpt-theme-accent) 68%, #ffffff 32%);
+  --lpt-lilac-2: var(--lpt-theme-accent);
+  --lpt-lilac-3: color-mix(in srgb, var(--lpt-theme-accent) 84%, var(--lpt-theme-fill) 16%);
+  --lpt-pink-1: color-mix(in srgb, var(--lpt-theme-accent) 76%, #ffffff 24%);
+  --lpt-pink-2: var(--lpt-theme-accent);
+  --lpt-blue: color-mix(in srgb, var(--lpt-theme-accent) 45%, #a2d2f6 55%);
+  --lpt-yellow: color-mix(in srgb, var(--lpt-theme-accent) 25%, #f6de8a 75%);
+  --lpt-hot-pink: var(--lpt-theme-accent);
 
-  /* ---- Core surfaces (all strictly opaque) ---- */
-  --lpt-phone-bg: #1f0f2e;
-  --lpt-screen-bg: #261338;
-  --lpt-card-bg: #2e1743;
-  --lpt-elevated-bg: #3d2059;
+  /* ---- Core surfaces (derived from Lumiverse fill & subtle) ---- */
+  --lpt-phone-bg: var(--lpt-theme-fill);
+  --lpt-screen-bg: color-mix(in srgb, var(--lpt-theme-fill) 92%, var(--lpt-theme-accent) 8%);
+  --lpt-card-bg: var(--lpt-theme-subtle);
+  --lpt-elevated-bg: color-mix(in srgb, var(--lpt-theme-subtle) 84%, var(--lpt-theme-accent) 16%);
   --lpt-fill: var(--lpt-screen-bg);
   --lpt-subtle: var(--lpt-card-bg);
 
   /* ---- Text ---- */
-  --lpt-text: #f7ecff;
-  --lpt-muted: #cdb4ee;
-  --lpt-on-pastel: #420642;
-  --lpt-on-pastel-soft: #4a1260;
-  --lpt-accent: var(--lpt-pink-2);
-  --lpt-accent-text: #420642;
-  --lpt-focus-color: #f6de8a;
+  --lpt-text: var(--lumiverse-text, #f7ecff);
+  --lpt-muted: var(--lumiverse-text-muted, #cdb4ee);
+  --lpt-on-pastel: var(--lpt-theme-accent-fg);
+  --lpt-on-pastel-soft: color-mix(in srgb, var(--lpt-theme-accent-fg) 82%, transparent 18%);
+  --lpt-accent: var(--lpt-theme-accent);
+  --lpt-accent-text: var(--lpt-theme-accent-fg);
+  --lpt-focus-color: var(--lpt-theme-accent);
 
   /* ---- Borders and sticker shadow ---- */
-  --lpt-border: #5b3a85;
-  --lpt-hover-border: var(--lpt-lilac-3);
-  --lpt-frame-edge: var(--lpt-lilac-1);
-  --lpt-card-outline: var(--lpt-lilac-2);
-  --lpt-shadow-hard: #4b2478;
+  --lpt-border: var(--lumiverse-border, color-mix(in srgb, var(--lpt-theme-accent) 32%, var(--lpt-theme-fill) 68%));
+  --lpt-hover-border: var(--lumiverse-border-hover, var(--lpt-theme-accent));
+  --lpt-frame-edge: color-mix(in srgb, var(--lpt-theme-accent) 72%, var(--lpt-text) 28%);
+  --lpt-card-outline: color-mix(in srgb, var(--lpt-theme-accent) 55%, var(--lpt-border) 45%);
+  --lpt-shadow-hard: color-mix(in srgb, var(--lpt-theme-fill) 68%, var(--lpt-theme-accent) 32%);
 
   /* ---- Gloss (a light overlay painted over a solid color) ---- */
   --lpt-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0) 52%);
@@ -54,8 +58,8 @@
   --lpt-home-bar-color: var(--lpt-lilac-3);
 
   /* ---- Home wallpaper (pure CSS checker) ---- */
-  --lpt-wallpaper-a: #261338;
-  --lpt-wallpaper-b: #2d1843;
+  --lpt-wallpaper-a: var(--lpt-screen-bg);
+  --lpt-wallpaper-b: color-mix(in srgb, var(--lpt-screen-bg) 88%, var(--lpt-theme-accent) 12%);
   --lpt-wallpaper-size: 28px;
 
   /* ---- Home tile colors (pastel candy, one per app) ---- */
@@ -89,8 +93,8 @@
   --lpt-marker-bg: var(--lpt-yellow);
   --lpt-pill-text: var(--lpt-on-pastel);
   --lpt-pill-edge: var(--lpt-outline);
-  --lpt-badge-bg: var(--lpt-hot-pink);
-  --lpt-badge-text: #ffffff;
+  --lpt-badge-bg: var(--lpt-theme-accent);
+  --lpt-badge-text: var(--lpt-theme-accent-fg);
   --lpt-badge-edge: var(--lpt-outline);
   --lpt-badge-ring: #f7ecff;
 
@@ -162,7 +166,7 @@
     0 2px 0 0 rgba(75, 36, 120, 0.55),
     0 14px 28px -10px rgba(10, 3, 20, 0.65),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
-    inset 0 -2px 0 0 rgba(66, 6, 66, 0.45);
+    inset 0 -2px 0 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent);
   --lpt-icon-fill: var(--lpt-lilac-2);
   --lpt-transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -2028,7 +2032,7 @@
   border-radius:12px;transition:background-color var(--lpt-transition),transform var(--lpt-transition);
 }
 .lpt-root :is(.lpt-image-action,.lpt-icon-action,.lpt-field-lock,.lpt-field-restore,.lpt-back,.lpt-close,.lpt-contact-link):has(> img:only-child):hover:not(:disabled) {
-  background-color:rgba(222,198,246,0.12);
+  background-color:color-mix(in srgb, var(--lpt-accent) 12%, transparent);
 }
 .lpt-root :is(.lpt-image-action,.lpt-icon-action,.lpt-back,.lpt-close,.lpt-contact-link) > img:only-child {
   display:block;width:var(--lpt-image-art-size);height:var(--lpt-image-art-size);max-width:100%;max-height:100%;
@@ -2117,9 +2121,10 @@
   --lpt-space: 8px;
   --lpt-app-tile-size: 54px;
   --lpt-app-image-size: 32px;
-  --lpt-input-bg: #e9dbf8;
-  --lpt-input-text: #260e38;
-  --lpt-input-border: rgba(198, 150, 246, 0.65);
+  --lpt-input-bg: color-mix(in srgb, var(--lpt-card-bg) 85%, var(--lpt-accent) 15%);
+  --lpt-input-text: var(--lpt-text);
+  --lpt-input-placeholder: var(--lpt-muted);
+  --lpt-input-border: color-mix(in srgb, var(--lpt-accent) 55%, var(--lpt-border) 45%);
   --lpt-header-art-size: 32px;
   --lpt-image-art-size: 26px;
   --lpt-field-art-size: 22px;
@@ -2141,8 +2146,8 @@
   width: min(140px, 48%);
   height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(198, 150, 246, 0.35), rgba(246, 222, 138, 0.6), rgba(198, 150, 246, 0.35));
-  box-shadow: 0 1px 0 rgba(66, 6, 66, 0.6);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lpt-accent) 35%, transparent), color-mix(in srgb, var(--lpt-lilac-1) 60%, transparent), color-mix(in srgb, var(--lpt-accent) 35%, transparent));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lpt-outline) 60%, transparent);
   bottom: 4px;
 }
 .lpt-frame > .lpt-text-notice {
@@ -2186,9 +2191,9 @@
   margin: 0;
   min-height: 30px;
   padding: 4px 10px;
-  border: 1px solid rgba(210, 174, 246, 0.35);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 35%, transparent);
   border-radius: 999px;
-  background: rgba(210, 174, 246, 0.14);
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);
   color: var(--lpt-text);
   font-family: var(--lpt-ui-font);
   font-size: 11.5px;
@@ -2201,7 +2206,7 @@
   cursor: pointer;
 }
 .lpt-root .lpt-softkey-btn:hover:not(:disabled) {
-  background: rgba(210, 174, 246, 0.24);
+  background: color-mix(in srgb, var(--lpt-accent) 24%, transparent);
   border-color: var(--lpt-lilac-2);
 }
 .lpt-root .lpt-softkeys .lpt-softkey-back {
@@ -2224,13 +2229,13 @@
   align-items: center;
   gap: 6px;
   padding: 4px 11px;
-  background: linear-gradient(180deg, rgba(222, 198, 246, 0.24), rgba(198, 150, 246, 0.1));
-  border-color: rgba(222, 198, 246, 0.45);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lpt-accent) 24%, transparent), color-mix(in srgb, var(--lpt-accent) 10%, transparent));
+  border-color: color-mix(in srgb, var(--lpt-accent) 45%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .lpt-root .lpt-softkey-track[data-on="false"] {
-  background: rgba(46, 23, 67, 0.7);
-  border-color: rgba(198, 150, 246, 0.24);
+  background: color-mix(in srgb, var(--lpt-card-bg) 70%, transparent);
+  border-color: color-mix(in srgb, var(--lpt-accent) 24%, transparent);
   color: var(--lpt-muted);
 }
 .lpt-track-dot {
@@ -2248,16 +2253,16 @@
 }
 .lpt-root .lpt-softkey-home {
   padding: 4px 12px;
-  background: linear-gradient(180deg, rgba(222, 198, 246, 0.2), rgba(198, 150, 246, 0.08));
-  border-color: rgba(222, 198, 246, 0.4);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lpt-accent) 20%, transparent), color-mix(in srgb, var(--lpt-accent) 8%, transparent));
+  border-color: color-mix(in srgb, var(--lpt-accent) 40%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .lpt-dpad {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1.5px solid rgba(210, 174, 246, 0.55);
-  background: radial-gradient(circle at 50% 45%, rgba(246, 162, 210, 0.35), rgba(46, 23, 67, 0.95) 68%);
+  border: 1.5px solid color-mix(in srgb, var(--lpt-accent) 55%, transparent);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--lpt-accent) 35%, transparent), color-mix(in srgb, var(--lpt-card-bg) 95%, transparent) 68%);
   position: relative;
   flex: none;
 }
@@ -2288,7 +2293,7 @@
   width: var(--lpt-app-tile-size);
   height: var(--lpt-app-tile-size);
   border-radius: 16px;
-  box-shadow: 0 2px 0 rgba(66, 6, 66, 0.45), 0 6px 12px -4px rgba(10, 3, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent), 0 6px 12px -4px rgba(10, 3, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 .lpt-home .lpt-app-label {
   font-size: 11.5px;
@@ -2300,7 +2305,7 @@
   border-width: 1px;
   border-radius: 999px;
   font-size: 13px;
-  box-shadow: 0 1px 0 rgba(66, 6, 66, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .lpt-marker,
 .lpt-contact-chip {
@@ -2315,9 +2320,9 @@
   min-height: 24px;
   margin: 4px 0 0;
   padding: 2px 10px;
-  border: 1px solid rgba(210, 174, 246, 0.42);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 42%, transparent);
   border-radius: 999px;
-  background: rgba(210, 174, 246, 0.14);
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);
   color: var(--lpt-lilac-1);
   font-family: var(--lpt-ui-font);
   font-size: 11px;
@@ -2326,7 +2331,7 @@
   transition: background-color var(--lpt-transition), border-color var(--lpt-transition);
 }
 .lpt-root .lpt-cross-link:hover {
-  background: rgba(210, 174, 246, 0.26);
+  background: color-mix(in srgb, var(--lpt-accent) 26%, transparent);
   border-color: var(--lpt-lilac-2);
 }
 .lpt-root .lpt-cross-link:focus-visible {
@@ -2345,9 +2350,9 @@
   min-width: 26px;
   min-height: 26px;
   padding: 0;
-  border: 1px solid rgba(210, 174, 246, 0.3);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 30%, transparent);
   border-radius: 50%;
-  background: rgba(210, 174, 246, 0.14);
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);
   color: var(--lpt-lilac-1);
   font-size: 14px;
   line-height: 1;
@@ -2359,7 +2364,7 @@
 .lpt-description .lpt-dismiss:hover,
 .lpt-home-hint .lpt-dismiss:hover,
 .lpt-draft-hint .lpt-dismiss:hover {
-  background: rgba(210, 174, 246, 0.26);
+  background: color-mix(in srgb, var(--lpt-accent) 26%, transparent);
   border-color: var(--lpt-lilac-2);
 }
 .lpt-description .lpt-dismiss::after,
@@ -2480,7 +2485,7 @@
   padding: 0;
 }
 .lpt-note-section > .lpt-section-header {
-  border: 1px solid rgba(210, 174, 246, 0.3);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 30%, transparent);
   border-radius: 12px;
   background: var(--lpt-card-bg);
   padding: 6px 10px 6px 34px;
@@ -2490,7 +2495,7 @@
   padding: 6px 2px 2px;
 }
 .lpt-note {
-  border: 1px solid rgba(210, 174, 246, 0.24);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 24%, transparent);
   border-radius: 12px;
   background: var(--lpt-card-bg);
   box-shadow: none;
@@ -2502,7 +2507,7 @@
   padding: 4px 10px 8px;
 }
 .lpt-note-part {
-  border-bottom: 1px solid rgba(198, 150, 246, 0.16);
+  border-bottom: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);
   padding-block: 6px;
 }
 .lpt-note .lpt-actions {
@@ -2513,7 +2518,7 @@
 .lpt-absent,
 .lpt-resolved {
   margin-top: calc(var(--lpt-space) * 1.25);
-  border: 1px dashed rgba(210, 174, 246, 0.34);
+  border: 1px dashed color-mix(in srgb, var(--lpt-accent) 34%, transparent);
   border-radius: 12px;
   background: var(--lpt-card-bg);
   overflow: hidden;
@@ -2526,7 +2531,7 @@
 }
 .lpt-absent[open] > .lpt-summary,
 .lpt-resolved[open] > .lpt-summary {
-  border-bottom: 1px dashed rgba(210, 174, 246, 0.24);
+  border-bottom: 1px dashed color-mix(in srgb, var(--lpt-accent) 24%, transparent);
 }
 .lpt-resolved > .lpt-note {
   margin: 6px 8px;
@@ -2540,7 +2545,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid rgba(210, 174, 246, 0.28);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);
   border-radius: 12px;
   background: var(--lpt-card-bg);
   padding: 10px 10px 4px;
@@ -2618,13 +2623,13 @@
   font-size: 11px;
   line-height: 1.2;
   border-radius: 999px;
-  border: 1px solid rgba(210, 174, 246, 0.38);
-  background: rgba(210, 174, 246, 0.14);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 38%, transparent);
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);
   color: var(--lpt-lilac-1);
   box-shadow: none;
 }
 .lpt-root .lpt-thread-header > .lpt-thread-contact:hover:not(:disabled) {
-  background: rgba(210, 174, 246, 0.25);
+  background: color-mix(in srgb, var(--lpt-accent) 25%, transparent);
   border-color: var(--lpt-lilac-2);
 }
 .lpt-thread .lpt-text-message {
@@ -2709,7 +2714,7 @@
 }
 .lpt-call,
 .lpt-card.lpt-email {
-  border: 1px solid rgba(210, 174, 246, 0.28);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);
   border-radius: 16px;
   background: var(--lpt-card-bg);
   padding: 0;
@@ -2719,7 +2724,7 @@
 .lpt-call[open],
 .lpt-card.lpt-email[open] {
   border-color: var(--lpt-pink-1);
-  box-shadow: 0 0 0 1px rgba(246, 162, 210, 0.25), 0 6px 16px rgba(10, 3, 20, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lpt-accent) 25%, transparent), 0 6px 16px rgba(10, 3, 20, 0.35);
 }
 .lpt-call-summary {
   display: grid;
@@ -2783,11 +2788,11 @@
   height: 34px;
   padding: 0;
   border: 0;
-  border-left: 1px solid rgba(198, 150, 246, 0.22);
+  border-left: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);
   background: transparent;
   cursor: pointer;
 }
-.lpt-call-quick-btn:hover { background: rgba(222, 198, 246, 0.12); }
+.lpt-call-quick-btn:hover { background: color-mix(in srgb, var(--lpt-accent) 12%, transparent); }
 .lpt-call-quick-btn > img {
   width: 18px;
   height: 18px;
@@ -2800,7 +2805,7 @@
   align-items: center;
   gap: calc(var(--lpt-call-gap) / 2);
   padding: 4px var(--lpt-call-padding);
-  border-top: 1px solid rgba(198, 150, 246, 0.22);
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);
   background: rgba(31, 15, 46, 0.45);
 }
 .lpt-call-footer:not(:has(> .lpt-call-action + .lpt-call-action)) {
@@ -2823,7 +2828,7 @@
   line-height: 1.2;
   cursor: pointer;
 }
-.lpt-call-action:hover { background: rgba(222, 198, 246, 0.14); }
+.lpt-call-action:hover { background: color-mix(in srgb, var(--lpt-accent) 14%, transparent); }
 .lpt-call-action-label { white-space: nowrap; }
 .lpt-call-action > img {
   width: var(--lpt-call-icon-size);
@@ -2915,7 +2920,7 @@
 .lpt-email-pill.is-out { background: var(--lpt-lilac-2); }
 .lpt-email-card-body {
   padding: 10px 12px 8px;
-  border-top: 1px solid rgba(198, 150, 246, 0.22);
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);
   background: rgba(31, 15, 46, 0.35);
 }
 .lpt-email-card-body > .lpt-actions {
@@ -2924,13 +2929,13 @@
   align-items: center;
   margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px solid rgba(198, 150, 246, 0.16);
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);
 }
 
 /* Bank account & transaction cards (icon on top, name under, details under) */
 .lpt-bank-account,
 .lpt-bank-transaction {
-  border: 1px solid rgba(210, 174, 246, 0.28);
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);
   border-radius: 16px;
   background: var(--lpt-card-bg);
   padding: 12px 12px 8px;
@@ -3003,7 +3008,7 @@
   align-items: center;
   margin-top: 8px;
   padding-top: 4px;
-  border-top: 1px solid rgba(198, 150, 246, 0.16);
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);
 }
 .lpt-bank-tx-head {
   display: flex;
@@ -3139,3 +3144,10 @@
 .lpt-outer-icon.lpt-app-image {width:var(--lpt-outer-icon-size);height:var(--lpt-outer-icon-size);min-width:var(--lpt-outer-icon-size);object-fit:contain;image-rendering:pixelated;flex:none;margin:0;}
 .lpt-root[data-open="false"] > .lpt-text-notice {display:none;}
 .lpt-outer-screen[hidden],.lpt-outer-row[hidden],.lpt-outer-time[hidden] {display:none;}
+
+@supports(color:rgb(from red r g b / 1)) {
+  .lpt-root {
+    --lpt-theme-fill: rgb(from var(--lumiverse-fill, #1f0f2e) r g b / 1);
+    --lpt-theme-subtle: rgb(from var(--lumiverse-fill-subtle, #2e1743) r g b / 1);
+  }
+}

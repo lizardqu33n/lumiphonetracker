@@ -2,16 +2,16 @@
    The toolbar is a separate flex row; only lpt-sidebar-scroll scrolls. */
 .lpt-sidebar-mount {padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
 .lpt-sidebar {
-  --lpt-side-outline:#420642;
-  --lpt-side-btn-bg:#d2aef6;
-  --lpt-side-btn-hover-bg:#dec6f6;
-  --lpt-side-btn-text:#420642;
+  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-fill,#14101c) 72%, #000000 28%);
+  --lpt-side-btn-bg:var(--lumiverse-accent,#d2aef6);
+  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 80%, #ffffff 20%);
+  --lpt-side-btn-text:var(--lumiverse-accent-fg,#17131e);
   --lpt-side-focus:var(--lumiverse-accent,#f6de8a);
-  --lpt-side-bg:#14101c;
-  --lpt-side-surface:#1c1627;
-  --lpt-side-hover:rgba(210,174,246,0.08);
-  --lpt-side-border:rgba(196,170,232,0.18);
-  --lpt-side-border-strong:rgba(196,170,232,0.32);
+  --lpt-side-bg:var(--lumiverse-fill,#14101c);
+  --lpt-side-surface:var(--lumiverse-fill-subtle,#1c1627);
+  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 10%, transparent);
+  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 22%, transparent));
+  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 40%, transparent));
   --lpt-side-text:var(--lumiverse-text,#f2ebff);
   --lpt-side-muted:var(--lumiverse-text-muted,#b5a6cc);
   --lpt-side-gap:6px;
@@ -198,7 +198,7 @@
   grid-column:1;grid-row:1;display:grid;place-items:center;
   width:38px;height:38px;border-radius:11px;
   background:var(--lpt-side-btn-bg);
-  box-shadow:0 1px 0 rgba(66,6,66,0.45),inset 0 1px 0 rgba(255,255,255,0.45);
+  box-shadow:0 1px 0 color-mix(in srgb, var(--lpt-side-outline) 45%, transparent),inset 0 1px 0 rgba(255,255,255,0.45);
 }
 .lpt-store-row .lpt-side-label {grid-column:1;grid-row:2;text-align:center;}
 .lpt-store-name {font-size:10.5px;line-height:1.3;}
@@ -279,3 +279,260 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-wording-block-reset:hover {color:var(--lpt-side-text);background:var(--lpt-side-hover);}
 .lpt-wording-editor {min-height:170px;font-size:13px;line-height:1.45;}
 .lpt-wording-preview {font-size:12px;line-height:1.45;}
+
+/* ==========================================================================
+   Y2K x Clean User-Friendly Sidebar Facelift (Lumiverse theme-aware)
+   Soft glossy card hierarchy, labeled toolbar dock, nested field groups,
+   clean readable pills, and generous mobile bottom breathing room.
+   ========================================================================== */
+.lpt-sidebar {
+  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-fill, #14101c) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-fill-subtle, #1c1627) 92%, var(--lumiverse-accent, #d2aef6) 8%);
+  --lpt-side-card-inner: color-mix(in srgb, var(--lpt-side-bg) 62%, transparent);
+  --lpt-side-gloss: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.06) 52%, rgba(255,255,255,0) 56%);
+  --lpt-side-border: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 24%, var(--lumiverse-border, rgba(255,255,255,0.12)) 76%);
+  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 46%, var(--lumiverse-border-hover, rgba(255,255,255,0.22)) 54%);
+  --lpt-side-font-size: 13px;
+  --lpt-side-scope-size: 11px;
+  background: linear-gradient(180deg, var(--lpt-side-bg) 0%, color-mix(in srgb, var(--lpt-side-bg) 92%, #000 8%) 100%);
+}
+@supports(color:rgb(from red r g b / 1)) {
+  .lpt-sidebar {
+    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-fill, #14101c) r g b / 1) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-fill-subtle, #1c1627) r g b / 1) 92%, var(--lumiverse-accent, #d2aef6) 8%);
+  }
+}
+
+/* Top dock toolbar: glossy Y2K pills with clear short labels */
+.lpt-recovery-actions {
+  gap: 6px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--lpt-side-surface) 88%, var(--lpt-side-bg) 12%);
+  border-bottom: 1px solid var(--lpt-side-border);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.22);
+}
+.lpt-toolbar-button {
+  flex-direction: row;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 999px;
+  background: var(--lpt-side-surface);
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 55%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+.lpt-toolbar-button:hover:not(:disabled) {
+  background-color: var(--lpt-side-hover);
+  border-color: var(--lpt-side-border-strong);
+  transform: translateY(-1px);
+}
+.lpt-toolbar-icon {width: 18px; height: 18px;}
+.lpt-toolbar-label {
+  display: inline !important;
+  font-family: var(--lpt-side-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lpt-side-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 245px) {
+  .lpt-toolbar-label {display: none !important;}
+}
+
+/* Scrollable body: comfortable breathing room */
+.lpt-sidebar-scroll {
+  padding: 8px 10px 28px;
+}
+.lpt-side-chat {
+  padding: 4px 6px 8px;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+/* Accordion sections as clean, glossy Y2K rounded cards */
+.lpt-side-section {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 14px;
+  background: var(--lpt-side-surface);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
+  overflow: hidden;
+  transition: border-color 140ms ease;
+}
+.lpt-side-section:last-of-type {border-bottom: 1px solid var(--lpt-side-border);}
+.lpt-side-section[open] {
+  border-color: var(--lpt-side-border-strong);
+  padding-bottom: 10px;
+}
+.lpt-side-section > :not(summary) {
+  margin-inline: 10px;
+}
+.lpt-side-summary {
+  min-height: 42px;
+  padding: 8px 12px;
+  gap: 9px;
+  border-radius: 13px;
+}
+.lpt-side-section[open] > .lpt-side-summary {
+  border-bottom: 1px solid var(--lpt-side-border);
+  border-radius: 13px 13px 0 0;
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 8%, transparent);
+  margin-bottom: 8px;
+}
+.lpt-side-heading {
+  font-family: var(--lpt-side-heading-font);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.lpt-side-scope {
+  font-family: var(--lpt-side-font);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lpt-side-btn-bg) 24%, transparent);
+  color: var(--lpt-side-muted);
+}
+
+/* Readable UI font for controls & pills (save bubble font for headings) */
+.lpt-sidebar button, .lpt-toggle-chip, .lpt-side-legend, .lpt-store-name {
+  font-family: var(--lpt-side-font);
+  font-weight: 600;
+}
+
+/* App Store: crisp glossy Y2K tiles with clear installed vs available states */
+.lpt-store-grid {
+  gap: 7px;
+  padding: 4px 0 2px;
+}
+.lpt-store-row {
+  padding: 8px 5px 7px;
+  gap: 5px;
+  border-radius: 13px;
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease;
+}
+.lpt-store-row:hover {
+  border-color: var(--lpt-side-border-strong);
+  transform: translateY(-1px);
+}
+.lpt-store-row:has(button[aria-label^="Add "]) {
+  opacity: 0.72;
+}
+.lpt-store-row:has(button[aria-label^="Add "]):hover {
+  opacity: 1;
+}
+.lpt-store-row:has(button[aria-label^="Remove "]) {
+  border-color: color-mix(in srgb, var(--lpt-side-btn-bg) 42%, var(--lpt-side-border) 58%);
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 9%, var(--lpt-side-card-inner) 91%);
+}
+.lpt-store-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background-image: var(--lpt-side-gloss);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.48);
+}
+.lpt-store-name {font-size: 11.5px; line-height: 1.25;}
+
+/* Nested sub-cards for What to track & Setup wizard field groups */
+.lpt-side-group {
+  margin: 0 0 8px;
+  padding: 9px 10px 10px;
+  gap: 6px;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 12px;
+  background: var(--lpt-side-card-inner);
+}
+.lpt-side-group:last-of-type {margin-bottom: 4px;}
+.lpt-side-legend {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lpt-side-btn-hover-bg);
+  letter-spacing: 0.01em;
+  padding: 0;
+  margin-bottom: 4px;
+  float: left;
+  width: 100%;
+}
+.lpt-setup-group-head .lpt-side-legend {
+  float: none;
+  width: auto;
+  margin-bottom: 0;
+}
+
+/* Sleek Y2K glossy toggle pills */
+.lpt-toggle-chip {
+  min-height: 30px;
+  padding: 4px 11px;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--lpt-side-surface);
+  border: 1px solid var(--lpt-side-border);
+  color: var(--lpt-side-text);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, box-shadow 130ms ease;
+}
+.lpt-toggle-chip:hover {
+  border-color: var(--lpt-side-border-strong);
+  background: var(--lpt-side-hover);
+}
+.lpt-toggle-chip:has(input:checked) {
+  background: var(--lpt-side-btn-bg);
+  background-image: var(--lpt-side-gloss);
+  color: var(--lpt-side-btn-text);
+  border-color: color-mix(in srgb, var(--lpt-side-btn-bg) 75%, #ffffff 25%);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--lpt-side-btn-bg) 32%, transparent), inset 0 1px 0 rgba(255,255,255,0.42);
+}
+
+/* Primary Y2K glossy buttons & crisp inputs */
+.lpt-personal-button, .lpt-setup-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lpt-side-btn-bg) 70%, #ffffff 30%);
+  background: var(--lpt-side-btn-bg);
+  background-image: var(--lpt-side-gloss);
+  color: var(--lpt-side-btn-text);
+  font-size: 12.5px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.42);
+  transition: filter 120ms ease, transform 100ms ease;
+}
+.lpt-personal-button:hover:not(:disabled), .lpt-setup-button:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+.lpt-personal-button.is-subtle {
+  background: var(--lpt-side-card-inner);
+  background-image: none;
+  color: var(--lpt-side-text);
+  border-color: var(--lpt-side-border-strong);
+  box-shadow: none;
+}
+.lpt-side-number, .lpt-helper-source, .lpt-helper-connection, .lpt-personal-input, .lpt-personal-select, .lpt-fake-domain, .lpt-weather-unit {
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border-strong);
+  border-radius: 10px;
+  min-height: 34px;
+  padding: 5px 10px;
+}
+.lpt-setup {padding: 2px 0 4px;}
+.lpt-setup-question {margin: 8px 0 6px; font-size: 13px; color: var(--lpt-side-text);}
+.lpt-setup-source {margin: 8px 0 2px; color: var(--lpt-side-text); font-weight: 600;}
+.lpt-setup-hint {margin: 2px 0 10px;}
+.lpt-safety-setting {
+  padding: 7px 9px;
+  margin: 4px 0;
+  border-radius: 10px;
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border);
+}

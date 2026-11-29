@@ -3820,40 +3820,44 @@ var styles_default = `/* =======================================================
    ========================================================================== */\r
 \r
 .lpt-root {\r
-  /* ---- PALETTE (change these first) ---- */\r
-  --lpt-outline: #420642;\r
-  --lpt-lilac-1: #dec6f6;\r
-  --lpt-lilac-2: #d2aef6;\r
-  --lpt-lilac-3: #c696f6;\r
-  --lpt-pink-1: #f6a2d2;\r
-  --lpt-pink-2: #f67ec6;\r
-  --lpt-blue: #a2d2f6;\r
-  --lpt-yellow: #f6de8a;\r
-  --lpt-hot-pink: #c2187f;\r
+  /* ---- PALETTE (follows Lumiverse theme / character-aware accent with Y2K fallbacks) ---- */\r
+  --lpt-theme-accent: var(--lumiverse-accent, #d2aef6);\r
+  --lpt-theme-accent-fg: var(--lumiverse-accent-fg, #17131e);\r
+  --lpt-theme-fill: var(--lumiverse-fill, #1f0f2e);\r
+  --lpt-theme-subtle: var(--lumiverse-fill-subtle, #2e1743);\r
+  --lpt-outline: color-mix(in srgb, var(--lpt-theme-fill) 72%, #000000 28%);\r
+  --lpt-lilac-1: color-mix(in srgb, var(--lpt-theme-accent) 68%, #ffffff 32%);\r
+  --lpt-lilac-2: var(--lpt-theme-accent);\r
+  --lpt-lilac-3: color-mix(in srgb, var(--lpt-theme-accent) 84%, var(--lpt-theme-fill) 16%);\r
+  --lpt-pink-1: color-mix(in srgb, var(--lpt-theme-accent) 76%, #ffffff 24%);\r
+  --lpt-pink-2: var(--lpt-theme-accent);\r
+  --lpt-blue: color-mix(in srgb, var(--lpt-theme-accent) 45%, #a2d2f6 55%);\r
+  --lpt-yellow: color-mix(in srgb, var(--lpt-theme-accent) 25%, #f6de8a 75%);\r
+  --lpt-hot-pink: var(--lpt-theme-accent);\r
 \r
-  /* ---- Core surfaces (all strictly opaque) ---- */\r
-  --lpt-phone-bg: #1f0f2e;\r
-  --lpt-screen-bg: #261338;\r
-  --lpt-card-bg: #2e1743;\r
-  --lpt-elevated-bg: #3d2059;\r
+  /* ---- Core surfaces (derived from Lumiverse fill & subtle) ---- */\r
+  --lpt-phone-bg: var(--lpt-theme-fill);\r
+  --lpt-screen-bg: color-mix(in srgb, var(--lpt-theme-fill) 92%, var(--lpt-theme-accent) 8%);\r
+  --lpt-card-bg: var(--lpt-theme-subtle);\r
+  --lpt-elevated-bg: color-mix(in srgb, var(--lpt-theme-subtle) 84%, var(--lpt-theme-accent) 16%);\r
   --lpt-fill: var(--lpt-screen-bg);\r
   --lpt-subtle: var(--lpt-card-bg);\r
 \r
   /* ---- Text ---- */\r
-  --lpt-text: #f7ecff;\r
-  --lpt-muted: #cdb4ee;\r
-  --lpt-on-pastel: #420642;\r
-  --lpt-on-pastel-soft: #4a1260;\r
-  --lpt-accent: var(--lpt-pink-2);\r
-  --lpt-accent-text: #420642;\r
-  --lpt-focus-color: #f6de8a;\r
+  --lpt-text: var(--lumiverse-text, #f7ecff);\r
+  --lpt-muted: var(--lumiverse-text-muted, #cdb4ee);\r
+  --lpt-on-pastel: var(--lpt-theme-accent-fg);\r
+  --lpt-on-pastel-soft: color-mix(in srgb, var(--lpt-theme-accent-fg) 82%, transparent 18%);\r
+  --lpt-accent: var(--lpt-theme-accent);\r
+  --lpt-accent-text: var(--lpt-theme-accent-fg);\r
+  --lpt-focus-color: var(--lpt-theme-accent);\r
 \r
   /* ---- Borders and sticker shadow ---- */\r
-  --lpt-border: #5b3a85;\r
-  --lpt-hover-border: var(--lpt-lilac-3);\r
-  --lpt-frame-edge: var(--lpt-lilac-1);\r
-  --lpt-card-outline: var(--lpt-lilac-2);\r
-  --lpt-shadow-hard: #4b2478;\r
+  --lpt-border: var(--lumiverse-border, color-mix(in srgb, var(--lpt-theme-accent) 32%, var(--lpt-theme-fill) 68%));\r
+  --lpt-hover-border: var(--lumiverse-border-hover, var(--lpt-theme-accent));\r
+  --lpt-frame-edge: color-mix(in srgb, var(--lpt-theme-accent) 72%, var(--lpt-text) 28%);\r
+  --lpt-card-outline: color-mix(in srgb, var(--lpt-theme-accent) 55%, var(--lpt-border) 45%);\r
+  --lpt-shadow-hard: color-mix(in srgb, var(--lpt-theme-fill) 68%, var(--lpt-theme-accent) 32%);\r
 \r
   /* ---- Gloss (a light overlay painted over a solid color) ---- */\r
   --lpt-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0) 52%);\r
@@ -3867,8 +3871,8 @@ var styles_default = `/* =======================================================
   --lpt-home-bar-color: var(--lpt-lilac-3);\r
 \r
   /* ---- Home wallpaper (pure CSS checker) ---- */\r
-  --lpt-wallpaper-a: #261338;\r
-  --lpt-wallpaper-b: #2d1843;\r
+  --lpt-wallpaper-a: var(--lpt-screen-bg);\r
+  --lpt-wallpaper-b: color-mix(in srgb, var(--lpt-screen-bg) 88%, var(--lpt-theme-accent) 12%);\r
   --lpt-wallpaper-size: 28px;\r
 \r
   /* ---- Home tile colors (pastel candy, one per app) ---- */\r
@@ -3902,8 +3906,8 @@ var styles_default = `/* =======================================================
   --lpt-marker-bg: var(--lpt-yellow);\r
   --lpt-pill-text: var(--lpt-on-pastel);\r
   --lpt-pill-edge: var(--lpt-outline);\r
-  --lpt-badge-bg: var(--lpt-hot-pink);\r
-  --lpt-badge-text: #ffffff;\r
+  --lpt-badge-bg: var(--lpt-theme-accent);\r
+  --lpt-badge-text: var(--lpt-theme-accent-fg);\r
   --lpt-badge-edge: var(--lpt-outline);\r
   --lpt-badge-ring: #f7ecff;\r
 \r
@@ -3975,7 +3979,7 @@ var styles_default = `/* =======================================================
     0 2px 0 0 rgba(75, 36, 120, 0.55),\r
     0 14px 28px -10px rgba(10, 3, 20, 0.65),\r
     inset 0 1px 0 0 rgba(255, 255, 255, 0.28),\r
-    inset 0 -2px 0 0 rgba(66, 6, 66, 0.45);\r
+    inset 0 -2px 0 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent);\r
   --lpt-icon-fill: var(--lpt-lilac-2);\r
   --lpt-transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);\r
 \r
@@ -5841,7 +5845,7 @@ var styles_default = `/* =======================================================
   border-radius:12px;transition:background-color var(--lpt-transition),transform var(--lpt-transition);\r
 }\r
 .lpt-root :is(.lpt-image-action,.lpt-icon-action,.lpt-field-lock,.lpt-field-restore,.lpt-back,.lpt-close,.lpt-contact-link):has(> img:only-child):hover:not(:disabled) {\r
-  background-color:rgba(222,198,246,0.12);\r
+  background-color:color-mix(in srgb, var(--lpt-accent) 12%, transparent);\r
 }\r
 .lpt-root :is(.lpt-image-action,.lpt-icon-action,.lpt-back,.lpt-close,.lpt-contact-link) > img:only-child {\r
   display:block;width:var(--lpt-image-art-size);height:var(--lpt-image-art-size);max-width:100%;max-height:100%;\r
@@ -5930,9 +5934,10 @@ var styles_default = `/* =======================================================
   --lpt-space: 8px;\r
   --lpt-app-tile-size: 54px;\r
   --lpt-app-image-size: 32px;\r
-  --lpt-input-bg: #e9dbf8;\r
-  --lpt-input-text: #260e38;\r
-  --lpt-input-border: rgba(198, 150, 246, 0.65);\r
+  --lpt-input-bg: color-mix(in srgb, var(--lpt-card-bg) 85%, var(--lpt-accent) 15%);\r
+  --lpt-input-text: var(--lpt-text);\r
+  --lpt-input-placeholder: var(--lpt-muted);\r
+  --lpt-input-border: color-mix(in srgb, var(--lpt-accent) 55%, var(--lpt-border) 45%);\r
   --lpt-header-art-size: 32px;\r
   --lpt-image-art-size: 26px;\r
   --lpt-field-art-size: 22px;\r
@@ -5954,8 +5959,8 @@ var styles_default = `/* =======================================================
   width: min(140px, 48%);\r
   height: 5px;\r
   border-radius: 999px;\r
-  background: linear-gradient(90deg, rgba(198, 150, 246, 0.35), rgba(246, 222, 138, 0.6), rgba(198, 150, 246, 0.35));\r
-  box-shadow: 0 1px 0 rgba(66, 6, 66, 0.6);\r
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lpt-accent) 35%, transparent), color-mix(in srgb, var(--lpt-lilac-1) 60%, transparent), color-mix(in srgb, var(--lpt-accent) 35%, transparent));\r
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lpt-outline) 60%, transparent);\r
   bottom: 4px;\r
 }\r
 .lpt-frame > .lpt-text-notice {\r
@@ -5999,9 +6004,9 @@ var styles_default = `/* =======================================================
   margin: 0;\r
   min-height: 30px;\r
   padding: 4px 10px;\r
-  border: 1px solid rgba(210, 174, 246, 0.35);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 35%, transparent);\r
   border-radius: 999px;\r
-  background: rgba(210, 174, 246, 0.14);\r
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);\r
   color: var(--lpt-text);\r
   font-family: var(--lpt-ui-font);\r
   font-size: 11.5px;\r
@@ -6014,7 +6019,7 @@ var styles_default = `/* =======================================================
   cursor: pointer;\r
 }\r
 .lpt-root .lpt-softkey-btn:hover:not(:disabled) {\r
-  background: rgba(210, 174, 246, 0.24);\r
+  background: color-mix(in srgb, var(--lpt-accent) 24%, transparent);\r
   border-color: var(--lpt-lilac-2);\r
 }\r
 .lpt-root .lpt-softkeys .lpt-softkey-back {\r
@@ -6037,13 +6042,13 @@ var styles_default = `/* =======================================================
   align-items: center;\r
   gap: 6px;\r
   padding: 4px 11px;\r
-  background: linear-gradient(180deg, rgba(222, 198, 246, 0.24), rgba(198, 150, 246, 0.1));\r
-  border-color: rgba(222, 198, 246, 0.45);\r
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lpt-accent) 24%, transparent), color-mix(in srgb, var(--lpt-accent) 10%, transparent));\r
+  border-color: color-mix(in srgb, var(--lpt-accent) 45%, transparent);\r
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);\r
 }\r
 .lpt-root .lpt-softkey-track[data-on="false"] {\r
-  background: rgba(46, 23, 67, 0.7);\r
-  border-color: rgba(198, 150, 246, 0.24);\r
+  background: color-mix(in srgb, var(--lpt-card-bg) 70%, transparent);\r
+  border-color: color-mix(in srgb, var(--lpt-accent) 24%, transparent);\r
   color: var(--lpt-muted);\r
 }\r
 .lpt-track-dot {\r
@@ -6061,16 +6066,16 @@ var styles_default = `/* =======================================================
 }\r
 .lpt-root .lpt-softkey-home {\r
   padding: 4px 12px;\r
-  background: linear-gradient(180deg, rgba(222, 198, 246, 0.2), rgba(198, 150, 246, 0.08));\r
-  border-color: rgba(222, 198, 246, 0.4);\r
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lpt-accent) 20%, transparent), color-mix(in srgb, var(--lpt-accent) 8%, transparent));\r
+  border-color: color-mix(in srgb, var(--lpt-accent) 40%, transparent);\r
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);\r
 }\r
 .lpt-dpad {\r
   width: 24px;\r
   height: 24px;\r
   border-radius: 50%;\r
-  border: 1.5px solid rgba(210, 174, 246, 0.55);\r
-  background: radial-gradient(circle at 50% 45%, rgba(246, 162, 210, 0.35), rgba(46, 23, 67, 0.95) 68%);\r
+  border: 1.5px solid color-mix(in srgb, var(--lpt-accent) 55%, transparent);\r
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--lpt-accent) 35%, transparent), color-mix(in srgb, var(--lpt-card-bg) 95%, transparent) 68%);\r
   position: relative;\r
   flex: none;\r
 }\r
@@ -6101,7 +6106,7 @@ var styles_default = `/* =======================================================
   width: var(--lpt-app-tile-size);\r
   height: var(--lpt-app-tile-size);\r
   border-radius: 16px;\r
-  box-shadow: 0 2px 0 rgba(66, 6, 66, 0.45), 0 6px 12px -4px rgba(10, 3, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.48);\r
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent), 0 6px 12px -4px rgba(10, 3, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.48);\r
 }\r
 .lpt-home .lpt-app-label {\r
   font-size: 11.5px;\r
@@ -6113,7 +6118,7 @@ var styles_default = `/* =======================================================
   border-width: 1px;\r
   border-radius: 999px;\r
   font-size: 13px;\r
-  box-shadow: 0 1px 0 rgba(66, 6, 66, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);\r
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lpt-outline) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);\r
 }\r
 .lpt-marker,\r
 .lpt-contact-chip {\r
@@ -6128,9 +6133,9 @@ var styles_default = `/* =======================================================
   min-height: 24px;\r
   margin: 4px 0 0;\r
   padding: 2px 10px;\r
-  border: 1px solid rgba(210, 174, 246, 0.42);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 42%, transparent);\r
   border-radius: 999px;\r
-  background: rgba(210, 174, 246, 0.14);\r
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);\r
   color: var(--lpt-lilac-1);\r
   font-family: var(--lpt-ui-font);\r
   font-size: 11px;\r
@@ -6139,7 +6144,7 @@ var styles_default = `/* =======================================================
   transition: background-color var(--lpt-transition), border-color var(--lpt-transition);\r
 }\r
 .lpt-root .lpt-cross-link:hover {\r
-  background: rgba(210, 174, 246, 0.26);\r
+  background: color-mix(in srgb, var(--lpt-accent) 26%, transparent);\r
   border-color: var(--lpt-lilac-2);\r
 }\r
 .lpt-root .lpt-cross-link:focus-visible {\r
@@ -6158,9 +6163,9 @@ var styles_default = `/* =======================================================
   min-width: 26px;\r
   min-height: 26px;\r
   padding: 0;\r
-  border: 1px solid rgba(210, 174, 246, 0.3);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 30%, transparent);\r
   border-radius: 50%;\r
-  background: rgba(210, 174, 246, 0.14);\r
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);\r
   color: var(--lpt-lilac-1);\r
   font-size: 14px;\r
   line-height: 1;\r
@@ -6172,7 +6177,7 @@ var styles_default = `/* =======================================================
 .lpt-description .lpt-dismiss:hover,\r
 .lpt-home-hint .lpt-dismiss:hover,\r
 .lpt-draft-hint .lpt-dismiss:hover {\r
-  background: rgba(210, 174, 246, 0.26);\r
+  background: color-mix(in srgb, var(--lpt-accent) 26%, transparent);\r
   border-color: var(--lpt-lilac-2);\r
 }\r
 .lpt-description .lpt-dismiss::after,\r
@@ -6293,7 +6298,7 @@ var styles_default = `/* =======================================================
   padding: 0;\r
 }\r
 .lpt-note-section > .lpt-section-header {\r
-  border: 1px solid rgba(210, 174, 246, 0.3);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 30%, transparent);\r
   border-radius: 12px;\r
   background: var(--lpt-card-bg);\r
   padding: 6px 10px 6px 34px;\r
@@ -6303,7 +6308,7 @@ var styles_default = `/* =======================================================
   padding: 6px 2px 2px;\r
 }\r
 .lpt-note {\r
-  border: 1px solid rgba(210, 174, 246, 0.24);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 24%, transparent);\r
   border-radius: 12px;\r
   background: var(--lpt-card-bg);\r
   box-shadow: none;\r
@@ -6315,7 +6320,7 @@ var styles_default = `/* =======================================================
   padding: 4px 10px 8px;\r
 }\r
 .lpt-note-part {\r
-  border-bottom: 1px solid rgba(198, 150, 246, 0.16);\r
+  border-bottom: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);\r
   padding-block: 6px;\r
 }\r
 .lpt-note .lpt-actions {\r
@@ -6326,7 +6331,7 @@ var styles_default = `/* =======================================================
 .lpt-absent,\r
 .lpt-resolved {\r
   margin-top: calc(var(--lpt-space) * 1.25);\r
-  border: 1px dashed rgba(210, 174, 246, 0.34);\r
+  border: 1px dashed color-mix(in srgb, var(--lpt-accent) 34%, transparent);\r
   border-radius: 12px;\r
   background: var(--lpt-card-bg);\r
   overflow: hidden;\r
@@ -6339,7 +6344,7 @@ var styles_default = `/* =======================================================
 }\r
 .lpt-absent[open] > .lpt-summary,\r
 .lpt-resolved[open] > .lpt-summary {\r
-  border-bottom: 1px dashed rgba(210, 174, 246, 0.24);\r
+  border-bottom: 1px dashed color-mix(in srgb, var(--lpt-accent) 24%, transparent);\r
 }\r
 .lpt-resolved > .lpt-note {\r
   margin: 6px 8px;\r
@@ -6353,7 +6358,7 @@ var styles_default = `/* =======================================================
   display: flex;\r
   flex-direction: column;\r
   gap: 8px;\r
-  border: 1px solid rgba(210, 174, 246, 0.28);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);\r
   border-radius: 12px;\r
   background: var(--lpt-card-bg);\r
   padding: 10px 10px 4px;\r
@@ -6431,13 +6436,13 @@ var styles_default = `/* =======================================================
   font-size: 11px;\r
   line-height: 1.2;\r
   border-radius: 999px;\r
-  border: 1px solid rgba(210, 174, 246, 0.38);\r
-  background: rgba(210, 174, 246, 0.14);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 38%, transparent);\r
+  background: color-mix(in srgb, var(--lpt-accent) 14%, transparent);\r
   color: var(--lpt-lilac-1);\r
   box-shadow: none;\r
 }\r
 .lpt-root .lpt-thread-header > .lpt-thread-contact:hover:not(:disabled) {\r
-  background: rgba(210, 174, 246, 0.25);\r
+  background: color-mix(in srgb, var(--lpt-accent) 25%, transparent);\r
   border-color: var(--lpt-lilac-2);\r
 }\r
 .lpt-thread .lpt-text-message {\r
@@ -6522,7 +6527,7 @@ var styles_default = `/* =======================================================
 }\r
 .lpt-call,\r
 .lpt-card.lpt-email {\r
-  border: 1px solid rgba(210, 174, 246, 0.28);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);\r
   border-radius: 16px;\r
   background: var(--lpt-card-bg);\r
   padding: 0;\r
@@ -6532,7 +6537,7 @@ var styles_default = `/* =======================================================
 .lpt-call[open],\r
 .lpt-card.lpt-email[open] {\r
   border-color: var(--lpt-pink-1);\r
-  box-shadow: 0 0 0 1px rgba(246, 162, 210, 0.25), 0 6px 16px rgba(10, 3, 20, 0.35);\r
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lpt-accent) 25%, transparent), 0 6px 16px rgba(10, 3, 20, 0.35);\r
 }\r
 .lpt-call-summary {\r
   display: grid;\r
@@ -6596,11 +6601,11 @@ var styles_default = `/* =======================================================
   height: 34px;\r
   padding: 0;\r
   border: 0;\r
-  border-left: 1px solid rgba(198, 150, 246, 0.22);\r
+  border-left: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);\r
   background: transparent;\r
   cursor: pointer;\r
 }\r
-.lpt-call-quick-btn:hover { background: rgba(222, 198, 246, 0.12); }\r
+.lpt-call-quick-btn:hover { background: color-mix(in srgb, var(--lpt-accent) 12%, transparent); }\r
 .lpt-call-quick-btn > img {\r
   width: 18px;\r
   height: 18px;\r
@@ -6613,7 +6618,7 @@ var styles_default = `/* =======================================================
   align-items: center;\r
   gap: calc(var(--lpt-call-gap) / 2);\r
   padding: 4px var(--lpt-call-padding);\r
-  border-top: 1px solid rgba(198, 150, 246, 0.22);\r
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);\r
   background: rgba(31, 15, 46, 0.45);\r
 }\r
 .lpt-call-footer:not(:has(> .lpt-call-action + .lpt-call-action)) {\r
@@ -6636,7 +6641,7 @@ var styles_default = `/* =======================================================
   line-height: 1.2;\r
   cursor: pointer;\r
 }\r
-.lpt-call-action:hover { background: rgba(222, 198, 246, 0.14); }\r
+.lpt-call-action:hover { background: color-mix(in srgb, var(--lpt-accent) 14%, transparent); }\r
 .lpt-call-action-label { white-space: nowrap; }\r
 .lpt-call-action > img {\r
   width: var(--lpt-call-icon-size);\r
@@ -6728,7 +6733,7 @@ var styles_default = `/* =======================================================
 .lpt-email-pill.is-out { background: var(--lpt-lilac-2); }\r
 .lpt-email-card-body {\r
   padding: 10px 12px 8px;\r
-  border-top: 1px solid rgba(198, 150, 246, 0.22);\r
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 22%, transparent);\r
   background: rgba(31, 15, 46, 0.35);\r
 }\r
 .lpt-email-card-body > .lpt-actions {\r
@@ -6737,13 +6742,13 @@ var styles_default = `/* =======================================================
   align-items: center;\r
   margin-top: 8px;\r
   padding-top: 6px;\r
-  border-top: 1px solid rgba(198, 150, 246, 0.16);\r
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);\r
 }\r
 \r
 /* Bank account & transaction cards (icon on top, name under, details under) */\r
 .lpt-bank-account,\r
 .lpt-bank-transaction {\r
-  border: 1px solid rgba(210, 174, 246, 0.28);\r
+  border: 1px solid color-mix(in srgb, var(--lpt-accent) 28%, transparent);\r
   border-radius: 16px;\r
   background: var(--lpt-card-bg);\r
   padding: 12px 12px 8px;\r
@@ -6816,7 +6821,7 @@ var styles_default = `/* =======================================================
   align-items: center;\r
   margin-top: 8px;\r
   padding-top: 4px;\r
-  border-top: 1px solid rgba(198, 150, 246, 0.16);\r
+  border-top: 1px solid color-mix(in srgb, var(--lpt-accent) 16%, transparent);\r
 }\r
 .lpt-bank-tx-head {\r
   display: flex;\r
@@ -6952,6 +6957,13 @@ var styles_default = `/* =======================================================
 .lpt-outer-icon.lpt-app-image {width:var(--lpt-outer-icon-size);height:var(--lpt-outer-icon-size);min-width:var(--lpt-outer-icon-size);object-fit:contain;image-rendering:pixelated;flex:none;margin:0;}\r
 .lpt-root[data-open="false"] > .lpt-text-notice {display:none;}\r
 .lpt-outer-screen[hidden],.lpt-outer-row[hidden],.lpt-outer-time[hidden] {display:none;}\r
+\r
+@supports(color:rgb(from red r g b / 1)) {\r
+  .lpt-root {\r
+    --lpt-theme-fill: rgb(from var(--lumiverse-fill, #1f0f2e) r g b / 1);\r
+    --lpt-theme-subtle: rgb(from var(--lumiverse-fill-subtle, #2e1743) r g b / 1);\r
+  }\r
+}\r
 `;
 
 // src/message-reads.ts
@@ -8176,16 +8188,16 @@ var sidebar_default = `/* Sidebar only: protected from the phone Shadow DOM/cust
    The toolbar is a separate flex row; only lpt-sidebar-scroll scrolls. */
 .lpt-sidebar-mount {padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
 .lpt-sidebar {
-  --lpt-side-outline:#420642;
-  --lpt-side-btn-bg:#d2aef6;
-  --lpt-side-btn-hover-bg:#dec6f6;
-  --lpt-side-btn-text:#420642;
+  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-fill,#14101c) 72%, #000000 28%);
+  --lpt-side-btn-bg:var(--lumiverse-accent,#d2aef6);
+  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 80%, #ffffff 20%);
+  --lpt-side-btn-text:var(--lumiverse-accent-fg,#17131e);
   --lpt-side-focus:var(--lumiverse-accent,#f6de8a);
-  --lpt-side-bg:#14101c;
-  --lpt-side-surface:#1c1627;
-  --lpt-side-hover:rgba(210,174,246,0.08);
-  --lpt-side-border:rgba(196,170,232,0.18);
-  --lpt-side-border-strong:rgba(196,170,232,0.32);
+  --lpt-side-bg:var(--lumiverse-fill,#14101c);
+  --lpt-side-surface:var(--lumiverse-fill-subtle,#1c1627);
+  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 10%, transparent);
+  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 22%, transparent));
+  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 40%, transparent));
   --lpt-side-text:var(--lumiverse-text,#f2ebff);
   --lpt-side-muted:var(--lumiverse-text-muted,#b5a6cc);
   --lpt-side-gap:6px;
@@ -8372,7 +8384,7 @@ var sidebar_default = `/* Sidebar only: protected from the phone Shadow DOM/cust
   grid-column:1;grid-row:1;display:grid;place-items:center;
   width:38px;height:38px;border-radius:11px;
   background:var(--lpt-side-btn-bg);
-  box-shadow:0 1px 0 rgba(66,6,66,0.45),inset 0 1px 0 rgba(255,255,255,0.45);
+  box-shadow:0 1px 0 color-mix(in srgb, var(--lpt-side-outline) 45%, transparent),inset 0 1px 0 rgba(255,255,255,0.45);
 }
 .lpt-store-row .lpt-side-label {grid-column:1;grid-row:2;text-align:center;}
 .lpt-store-name {font-size:10.5px;line-height:1.3;}
@@ -8453,6 +8465,263 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-wording-block-reset:hover {color:var(--lpt-side-text);background:var(--lpt-side-hover);}
 .lpt-wording-editor {min-height:170px;font-size:13px;line-height:1.45;}
 .lpt-wording-preview {font-size:12px;line-height:1.45;}
+
+/* ==========================================================================
+   Y2K x Clean User-Friendly Sidebar Facelift (Lumiverse theme-aware)
+   Soft glossy card hierarchy, labeled toolbar dock, nested field groups,
+   clean readable pills, and generous mobile bottom breathing room.
+   ========================================================================== */
+.lpt-sidebar {
+  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-fill, #14101c) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-fill-subtle, #1c1627) 92%, var(--lumiverse-accent, #d2aef6) 8%);
+  --lpt-side-card-inner: color-mix(in srgb, var(--lpt-side-bg) 62%, transparent);
+  --lpt-side-gloss: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.06) 52%, rgba(255,255,255,0) 56%);
+  --lpt-side-border: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 24%, var(--lumiverse-border, rgba(255,255,255,0.12)) 76%);
+  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 46%, var(--lumiverse-border-hover, rgba(255,255,255,0.22)) 54%);
+  --lpt-side-font-size: 13px;
+  --lpt-side-scope-size: 11px;
+  background: linear-gradient(180deg, var(--lpt-side-bg) 0%, color-mix(in srgb, var(--lpt-side-bg) 92%, #000 8%) 100%);
+}
+@supports(color:rgb(from red r g b / 1)) {
+  .lpt-sidebar {
+    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-fill, #14101c) r g b / 1) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-fill-subtle, #1c1627) r g b / 1) 92%, var(--lumiverse-accent, #d2aef6) 8%);
+  }
+}
+
+/* Top dock toolbar: glossy Y2K pills with clear short labels */
+.lpt-recovery-actions {
+  gap: 6px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--lpt-side-surface) 88%, var(--lpt-side-bg) 12%);
+  border-bottom: 1px solid var(--lpt-side-border);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.22);
+}
+.lpt-toolbar-button {
+  flex-direction: row;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 999px;
+  background: var(--lpt-side-surface);
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 55%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+.lpt-toolbar-button:hover:not(:disabled) {
+  background-color: var(--lpt-side-hover);
+  border-color: var(--lpt-side-border-strong);
+  transform: translateY(-1px);
+}
+.lpt-toolbar-icon {width: 18px; height: 18px;}
+.lpt-toolbar-label {
+  display: inline !important;
+  font-family: var(--lpt-side-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lpt-side-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 245px) {
+  .lpt-toolbar-label {display: none !important;}
+}
+
+/* Scrollable body: comfortable breathing room */
+.lpt-sidebar-scroll {
+  padding: 8px 10px 28px;
+}
+.lpt-side-chat {
+  padding: 4px 6px 8px;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+/* Accordion sections as clean, glossy Y2K rounded cards */
+.lpt-side-section {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 14px;
+  background: var(--lpt-side-surface);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
+  overflow: hidden;
+  transition: border-color 140ms ease;
+}
+.lpt-side-section:last-of-type {border-bottom: 1px solid var(--lpt-side-border);}
+.lpt-side-section[open] {
+  border-color: var(--lpt-side-border-strong);
+  padding-bottom: 10px;
+}
+.lpt-side-section > :not(summary) {
+  margin-inline: 10px;
+}
+.lpt-side-summary {
+  min-height: 42px;
+  padding: 8px 12px;
+  gap: 9px;
+  border-radius: 13px;
+}
+.lpt-side-section[open] > .lpt-side-summary {
+  border-bottom: 1px solid var(--lpt-side-border);
+  border-radius: 13px 13px 0 0;
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 8%, transparent);
+  margin-bottom: 8px;
+}
+.lpt-side-heading {
+  font-family: var(--lpt-side-heading-font);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.lpt-side-scope {
+  font-family: var(--lpt-side-font);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lpt-side-btn-bg) 24%, transparent);
+  color: var(--lpt-side-muted);
+}
+
+/* Readable UI font for controls & pills (save bubble font for headings) */
+.lpt-sidebar button, .lpt-toggle-chip, .lpt-side-legend, .lpt-store-name {
+  font-family: var(--lpt-side-font);
+  font-weight: 600;
+}
+
+/* App Store: crisp glossy Y2K tiles with clear installed vs available states */
+.lpt-store-grid {
+  gap: 7px;
+  padding: 4px 0 2px;
+}
+.lpt-store-row {
+  padding: 8px 5px 7px;
+  gap: 5px;
+  border-radius: 13px;
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease;
+}
+.lpt-store-row:hover {
+  border-color: var(--lpt-side-border-strong);
+  transform: translateY(-1px);
+}
+.lpt-store-row:has(button[aria-label^="Add "]) {
+  opacity: 0.72;
+}
+.lpt-store-row:has(button[aria-label^="Add "]):hover {
+  opacity: 1;
+}
+.lpt-store-row:has(button[aria-label^="Remove "]) {
+  border-color: color-mix(in srgb, var(--lpt-side-btn-bg) 42%, var(--lpt-side-border) 58%);
+  background: color-mix(in srgb, var(--lpt-side-btn-bg) 9%, var(--lpt-side-card-inner) 91%);
+}
+.lpt-store-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background-image: var(--lpt-side-gloss);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.48);
+}
+.lpt-store-name {font-size: 11.5px; line-height: 1.25;}
+
+/* Nested sub-cards for What to track & Setup wizard field groups */
+.lpt-side-group {
+  margin: 0 0 8px;
+  padding: 9px 10px 10px;
+  gap: 6px;
+  border: 1px solid var(--lpt-side-border);
+  border-radius: 12px;
+  background: var(--lpt-side-card-inner);
+}
+.lpt-side-group:last-of-type {margin-bottom: 4px;}
+.lpt-side-legend {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lpt-side-btn-hover-bg);
+  letter-spacing: 0.01em;
+  padding: 0;
+  margin-bottom: 4px;
+  float: left;
+  width: 100%;
+}
+.lpt-setup-group-head .lpt-side-legend {
+  float: none;
+  width: auto;
+  margin-bottom: 0;
+}
+
+/* Sleek Y2K glossy toggle pills */
+.lpt-toggle-chip {
+  min-height: 30px;
+  padding: 4px 11px;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--lpt-side-surface);
+  border: 1px solid var(--lpt-side-border);
+  color: var(--lpt-side-text);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, box-shadow 130ms ease;
+}
+.lpt-toggle-chip:hover {
+  border-color: var(--lpt-side-border-strong);
+  background: var(--lpt-side-hover);
+}
+.lpt-toggle-chip:has(input:checked) {
+  background: var(--lpt-side-btn-bg);
+  background-image: var(--lpt-side-gloss);
+  color: var(--lpt-side-btn-text);
+  border-color: color-mix(in srgb, var(--lpt-side-btn-bg) 75%, #ffffff 25%);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--lpt-side-btn-bg) 32%, transparent), inset 0 1px 0 rgba(255,255,255,0.42);
+}
+
+/* Primary Y2K glossy buttons & crisp inputs */
+.lpt-personal-button, .lpt-setup-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lpt-side-btn-bg) 70%, #ffffff 30%);
+  background: var(--lpt-side-btn-bg);
+  background-image: var(--lpt-side-gloss);
+  color: var(--lpt-side-btn-text);
+  font-size: 12.5px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.42);
+  transition: filter 120ms ease, transform 100ms ease;
+}
+.lpt-personal-button:hover:not(:disabled), .lpt-setup-button:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+.lpt-personal-button.is-subtle {
+  background: var(--lpt-side-card-inner);
+  background-image: none;
+  color: var(--lpt-side-text);
+  border-color: var(--lpt-side-border-strong);
+  box-shadow: none;
+}
+.lpt-side-number, .lpt-helper-source, .lpt-helper-connection, .lpt-personal-input, .lpt-personal-select, .lpt-fake-domain, .lpt-weather-unit {
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border-strong);
+  border-radius: 10px;
+  min-height: 34px;
+  padding: 5px 10px;
+}
+.lpt-setup {padding: 2px 0 4px;}
+.lpt-setup-question {margin: 8px 0 6px; font-size: 13px; color: var(--lpt-side-text);}
+.lpt-setup-source {margin: 8px 0 2px; color: var(--lpt-side-text); font-weight: 600;}
+.lpt-setup-hint {margin: 2px 0 10px;}
+.lpt-safety-setting {
+  padding: 7px 9px;
+  margin: 4px 0;
+  border-radius: 10px;
+  background: var(--lpt-side-card-inner);
+  border: 1px solid var(--lpt-side-border);
+}
 `;
 
 // src/helper-status.ts
