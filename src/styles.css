@@ -3832,7 +3832,8 @@
    ========================================================================== */
 .lpt-root {
   --lpt-icon-btn-size: 44px;
-  --lpt-icon-btn-pad: 0px;
+  --lpt-icon-btn-pad: 6px;
+  --lpt-lock-icon-pad: 12px;
 }
 .lpt-root :is(
   .lpt-softkeys .lpt-softkey-back,
@@ -3882,10 +3883,13 @@
   object-fit: contain;
   image-rendering: pixelated;
 }
+.lpt-root :is(.lpt-field-lock, .lpt-field-restore):has(> img:only-child) {
+  padding: var(--lpt-lock-icon-pad);
+}
 .lpt-root .lpt-launcher {
   min-width: var(--lpt-icon-btn-size);
   min-height: var(--lpt-icon-btn-size);
-  padding: var(--lpt-icon-btn-pad);
+  padding: 0;
 }
 .lpt-root .lpt-launcher-image {
   object-fit: contain;

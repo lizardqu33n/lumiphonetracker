@@ -501,11 +501,11 @@ export class PhoneView {
     parent.append(row);
   }
   private mergeContactUI(parent:HTMLElement,c:Contact):void {
-    if(this.doc!.state.contacts.length<2)return;const epoch=this.chatEpoch,open=button("Merge contacts","lpt-button lpt-merge-open",()=>{
+    if(this.doc!.state.contacts.length<2)return;const epoch=this.chatEpoch,open=button("Merge","lpt-button lpt-merge-open",()=>{
       const box=el("div","lpt-merge-confirm"),label=el("label","lpt-merge-label","Keep this contact:"),select=el("select","lpt-input lpt-merge-target");select.setAttribute("aria-label","Contact to keep");const placeholder=el("option","lpt-merge-option","Choose a contact");placeholder.value="";select.append(placeholder);
       for(const other of this.doc!.state.contacts)if(other!==c){const option=el("option","lpt-merge-option",other.name);option.value=other.name;select.append(option);}label.append(select);box.append(label,el("p","lpt-help lpt-merge-help","Keeps that contact's values and fills empty fields. Original records stay in saved merge history."));
       const confirm=button("Confirm merge","lpt-button lpt-merge-save",()=>{if(epoch===this.chatEpoch&&box.isConnected){this.selectedContact=normalize(select.value);void this.change({mergeContacts:{from:c.name,into:select.value,confirm:true}});}});confirm.disabled=true;select.addEventListener("change",()=>{confirm.disabled=!select.value;});box.append(confirm,button("Cancel","lpt-button lpt-merge-cancel",()=>box.remove()));parent.append(box);
-    });parent.append(open);
+    });open.setAttribute("aria-label","Merge contacts");open.title="Merge contacts";parent.append(open);
   }
   private scene(): void {
     const section = el("section", "lpt-scene");

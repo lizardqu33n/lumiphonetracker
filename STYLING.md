@@ -1259,7 +1259,8 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `--lpt-icon-btn-size` | `44px` | Minimum width and height of interactive icon-only buttons in the phone UI (bottom nav, action icons, locks, contact/call shortcuts, floating launcher). |
-| `--lpt-icon-btn-pad` | `0px` | Inner padding of interactive icon-only buttons in the phone UI; child `<img>` fills the box with `object-fit: contain` and `image-rendering: pixelated`. |
+| `--lpt-icon-btn-pad` | `6px` | Inner padding of interactive icon-only buttons in the phone UI (renders 32px glyphs inside the 44px tap target); child `<img>` fills the remaining box with `object-fit: contain` and `image-rendering: pixelated`. |
+| `--lpt-lock-icon-pad` | `12px` | Inner padding of field lock and restore icon buttons (`.lpt-field-lock`, `.lpt-field-restore`), rendering a smaller 20px glyph inside the 44px tap target. |
 | `--lpt-side-icon-btn-size` | `44px` | Minimum width and height of interactive icon buttons in the sidebar (toolbar buttons, `?` help toggle, App Store add/remove buttons). |
 | `--lpt-side-icon-btn-pad` | `0px` | Inner padding of interactive icon buttons in the sidebar. |
 
