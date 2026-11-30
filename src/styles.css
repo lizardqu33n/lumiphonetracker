@@ -73,6 +73,8 @@
   --lpt-tint-calls: var(--lpt-yellow);
   --lpt-tint-email: var(--lpt-pink-1);
   --lpt-tint-bank: var(--lpt-lilac-2);
+  --lpt-tint-calendar: color-mix(in srgb, var(--lpt-theme-accent) 30%, #9ee3cf 70%);
+  --lpt-tint-stats: color-mix(in srgb, var(--lpt-theme-accent) 28%, #f4a4c0 72%);
 
   /* ---- Buttons ---- */
   --lpt-btn-bg: var(--lpt-lilac-2);
@@ -557,6 +559,8 @@
 .lpt-app-button[data-app="Calls"] .lpt-app-icon { background-color: var(--lpt-tint-calls); }
 .lpt-app-button[data-app="Email"] .lpt-app-icon { background-color: var(--lpt-tint-email); }
 .lpt-app-button[data-app="Bank"] .lpt-app-icon { background-color: var(--lpt-tint-bank); }
+.lpt-app-button[data-app="Calendar"] .lpt-app-icon { background-color: var(--lpt-tint-calendar); }
+.lpt-app-button[data-app="Stats"] .lpt-app-icon { background-color: var(--lpt-tint-stats); }
 
 .lpt-app-button:hover .lpt-app-icon {
   transform: translateY(-2px);
@@ -1605,6 +1609,8 @@
   --lpt-tint-calls: #52432b;
   --lpt-tint-email: #543440;
   --lpt-tint-bank: #3a3350;
+  --lpt-tint-calendar: #2d4c49;
+  --lpt-tint-stats: #5c3144;
   --lpt-outline: #47405c;
   --lpt-btn-bg: #292536;
   --lpt-btn-soft-bg: #292536;
@@ -3066,7 +3072,7 @@
   --lpt-calendar-muted: var(--lpt-muted);
   --lpt-calendar-title-size: var(--lpt-font-size);
   --lpt-calendar-text-size: var(--lpt-small-font-size);
-  --lpt-calendar-icon-fill: var(--lpt-tint-notes);
+  --lpt-calendar-icon-fill: var(--lpt-tint-calendar);
 }
 .lpt-app-button[data-app="Calendar"] .lpt-app-icon {background-color:var(--lpt-calendar-icon-fill);}
 .lpt-calendar {display:flex;flex-direction:column;gap:var(--lpt-calendar-gap);background-color:var(--lpt-screen-bg);}
@@ -3819,3 +3825,212 @@
 .lpt-send-ai-check { width: 16px; height: 16px; accent-color: var(--lpt-accent); cursor: pointer; }
 .lpt-send-ai-check:focus-visible { outline: 2px solid var(--lpt-accent); outline-offset: 2px; }
 .lpt-send-ai-note { margin: 2px 0 4px; font-size: 11.5px; color: var(--lpt-muted); font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Icon button normalization: 44px minimum tap target, full-bleed contain
+   pixel-art rendering, zero overflow, existing class names preserved.
+   ========================================================================== */
+.lpt-root {
+  --lpt-icon-btn-size: 44px;
+  --lpt-icon-btn-pad: 0px;
+}
+.lpt-root :is(
+  .lpt-softkeys .lpt-softkey-back,
+  .lpt-softkeys .lpt-close,
+  .lpt-softkey-home,
+  .lpt-image-action:has(> img:only-child),
+  .lpt-icon-action:has(> img:only-child),
+  .lpt-field-lock:has(> img:only-child),
+  .lpt-field-restore:has(> img:only-child),
+  .lpt-add:has(> img:only-child),
+  .lpt-delete:has(> img:only-child),
+  .lpt-edit:has(> img:only-child),
+  .lpt-contact-edit:has(> img:only-child),
+  .lpt-contact-link:has(> img:only-child),
+  .lpt-call-quick-btn:has(> img:only-child)
+) {
+  box-sizing: border-box;
+  width: var(--lpt-icon-btn-size);
+  height: var(--lpt-icon-btn-size);
+  min-width: var(--lpt-icon-btn-size);
+  min-height: var(--lpt-icon-btn-size);
+  padding: var(--lpt-icon-btn-pad);
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+}
+.lpt-root :is(
+  .lpt-softkeys .lpt-softkey-back,
+  .lpt-softkeys .lpt-close,
+  .lpt-softkey-home,
+  .lpt-image-action,
+  .lpt-icon-action,
+  .lpt-field-lock,
+  .lpt-field-restore,
+  .lpt-add,
+  .lpt-delete,
+  .lpt-edit,
+  .lpt-contact-edit,
+  .lpt-contact-link,
+  .lpt-call-quick-btn
+) > img:only-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.lpt-root .lpt-launcher {
+  min-width: var(--lpt-icon-btn-size);
+  min-height: var(--lpt-icon-btn-size);
+  padding: var(--lpt-icon-btn-pad);
+}
+.lpt-root .lpt-launcher-image {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Weather layout: top-left corner edited badge & bottom-of-scroll-area Locks and restore */
+.lpt-root {
+  --lpt-weather-corner-badge-top: 6px;
+  --lpt-weather-corner-badge-left: 6px;
+  --lpt-weather-controls-gap: var(--lpt-weather-gap, 10px);
+}
+.lpt-content:has(> .lpt-weather) {
+  display: flex;
+  flex-direction: column;
+}
+.lpt-weather {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
+  gap: var(--lpt-weather-gap);
+}
+.lpt-weather-card {
+  position: relative;
+}
+.lpt-weather-corner-badge {
+  position: absolute;
+  top: var(--lpt-weather-corner-badge-top);
+  left: var(--lpt-weather-corner-badge-left);
+  margin: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.lpt-weather-controls {
+  margin-top: auto;
+  padding-top: var(--lpt-weather-controls-gap);
+}
+
+/* Stats app: Notes-style character cards, 44px steppers, and field manager */
+.lpt-root {
+  --lpt-stats-gap: 8px;
+  --lpt-stats-step-size: 44px;
+}
+.lpt-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lpt-stats-gap);
+}
+.lpt-stats-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lpt-stats-token-note {
+  margin: 0;
+}
+.lpt-stats-subhead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--lpt-stats-gap);
+  margin-bottom: 6px;
+}
+.lpt-stats-chars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lpt-stats-gap);
+}
+.lpt-stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lpt-stats-gap);
+}
+.lpt-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--lpt-border);
+}
+.lpt-stats-row:last-of-type {
+  border-bottom: 0;
+}
+.lpt-stats-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.lpt-stats-label {
+  font-weight: var(--lpt-strong-weight);
+  overflow-wrap: anywhere;
+}
+.lpt-stats-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-step,
+.lpt-stats-val,
+.lpt-stats-move {
+  min-width: var(--lpt-stats-step-size);
+  min-height: var(--lpt-stats-step-size);
+  display: inline-grid;
+  place-items: center;
+}
+.lpt-stats-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--lpt-strong-weight);
+  padding: 0 10px;
+}
+.lpt-stats-text-val {
+  min-height: var(--lpt-stats-step-size);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lpt-stats-fields-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lpt-stats-gap);
+}
+.lpt-stats-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lpt-border);
+}
+.lpt-stats-field-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lpt-stats-field-name {
+  font-weight: var(--lpt-strong-weight);
+}
+.lpt-stats-field-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}

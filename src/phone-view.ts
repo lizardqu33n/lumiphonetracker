@@ -1,6 +1,7 @@
 import {storyClock,sceneText} from "./story-clock";
 import {phoneCounts} from "./phone-counts";
 import {CALENDAR_CAP,CALENDAR_FIELDS,alarmStatus,type CalendarEvent} from "./calendar";
+import {DND_STARTER_SPEC,STATS_DEFAULT_MAX,STATS_DEFAULT_MIN,STATS_DEFAULT_START,STATS_MAX_CHARACTERS,STATS_MAX_FIELDS,STATS_MAX_LABEL_LENGTH,STATS_MAX_SENT_FIELDS,activeSentCount,estimateStatsTokens,type StatField} from "./stats";
 import {appNumber,nextTile,keyboardEditor,type ArrowKey} from "./phone-keyboard";
 import {ReplyFeedback,replyCharacters,REPLY_TARGET} from "./reply-feedback";
 import type {PhoneSnapshot as PhoneDocument} from "./ui-snapshot";
@@ -40,6 +41,7 @@ export interface ViewActions {
 export const DESCRIPTIONS: Record<App, string> = {
   Scene: "Where the story is happening right now.", Weather: "Only the weather the story has established.",
   Calendar:"Story events and alarms, using Scene date and time.",
+  Stats:"Custom numeric and text stat sheets for up to 4 tracked characters.",
   Calls:"Calls established in the story.", Email:"Emails actually sent in the story.", Bank:"Only balances and transactions the story states.",
   Locations: "Places that matter in this story.", Notes: "People, items, rules, and plans worth remembering.",
   Contacts: "What the story has established about each character.", Messages: "Texts actually sent in the story.",
@@ -58,7 +60,7 @@ const CONTROL_PATHS: Record<string, string[]> = {
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag); node.className = cls; if (text !== undefined) renderEmojiText(node,normalSpaces(text)); return node;
 }
-export function appImage(name:string):HTMLImageElement {const img=el("img","lpt-app-image");img.src=APP_IMAGES[name==="Calendar"?"Notes":name]??"";img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;return img;}
+export function appImage(name:string):HTMLImageElement {const img=el("img","lpt-app-image");img.src=APP_IMAGES[name]??"";img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;return img;}
 export function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "lpt-icon"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
@@ -144,6 +146,9 @@ export class PhoneView {
   private pendingThreadScroll=false;
   private viewportFit=()=>this.measure();
   private selectedContact:string|null=null;
+  private openStatChars = new Set<string>();
+  private openStatFields = false;
+  private statSeq = 0;
   private contactOrigin:App="Contacts";
   private selectedLocation:string|null=null;
   private locationOrigin:"Scene"|null=null;
@@ -331,6 +336,7 @@ export class PhoneView {
       else if (this.app === "Locations") this.locations();
       else if (this.app === "Notes") this.notes();
       else if(this.app==="Calendar")this.calendar();
+      else if(this.app==="Stats")this.stats();
       else if (this.app === "Messages") this.messages();
       else if(["Calls","Email","Bank"].includes(this.app))this.activities(this.app as "Calls"|"Email"|"Bank");
       const backSoft = softBtn("", "lpt-softkey-btn lpt-softkey-back", () => {
@@ -551,7 +557,7 @@ export class PhoneView {
         edit.append(icon,label);
       }else edit.append(el("span","lpt-weather-condition-label","Condition not established"));
       const marker=marked(doc.state.weather);
-      if(marker)edit.append(el("span","lpt-marker",marker));
+      if(marker)card.append(el("span","lpt-marker lpt-weather-corner-badge",marker));
       hero.append(edit);
       lock("weather","Condition");
     }
@@ -588,9 +594,9 @@ export class PhoneView {
     card.classList.toggle("is-empty",!hasValue);
     if(hero.children.length)card.append(hero);
     if(chips.children.length)card.append(chips);
-    if(controls.children.length>1)card.append(controls);
     if(card.children.length)section.append(card);
-    else this.empty("No weather to show yet. Choose fields in the sidebar's Phone tab.",section);
+    if(controls.children.length>1)section.append(controls);
+    if(!section.children.length)this.empty("No weather to show yet. Choose fields in the sidebar's Phone tab.",section);
   }
   private deleteAction(parent: HTMLElement, edit: Partial<ManualEdit>): void {
     const origin=this.chatEpoch;
@@ -927,6 +933,304 @@ export class PhoneView {
         ...(key === "plots" && (!note || v.resolved !== note.resolved) ? { resolved: v.resolved } : {}),
         ...(key === "misc" && (!note || v.sendToAI !== note.sendToAI) ? { sendToAI: v.sendToAI } : {}),
       } } }));
+  }
+  private nextStatId(prefix = "st"): string {
+    this.statSeq += 1;
+    return `${prefix}_${Date.now().toString(36)}_${this.statSeq.toString(36)}`;
+  }
+  private updatedBadge(): HTMLElement {
+    const badge = el("span", "lpt-marker lpt-note-updated");
+    badge.title = "Updated";
+    badge.setAttribute("aria-label", "Updated");
+    const img = el("img", "lpt-updated-icon");
+    img.src = UI_ICONS.refresh;
+    img.alt = "";
+    img.draggable = false;
+    img.setAttribute("aria-hidden", "true");
+    badge.append(img);
+    return badge;
+  }
+  private stats(): void {
+    const doc = this.doc!;
+    const section = el("section", "lpt-stats");
+    this.content.append(section);
+    if (!this.enabled("stats")) {
+      this.empty("Stats tracking is off. Turn it on in the sidebar's Phone tab.", section);
+      return;
+    }
+    const stats = doc.state.stats ?? { fields: [], characters: [] };
+    const activeFields = stats.fields.filter(f => !f.removed);
+    const sentCount = activeSentCount(stats);
+
+    const head = el("div", "lpt-stats-head");
+    const tokenEst = estimateStatsTokens(stats);
+    const tokenNote = el(
+      "p",
+      "lpt-send-ai-note lpt-stats-token-note lpt-help",
+      tokenEst > 0 ? `Stats adds about ${tokenEst} tokens per reply` : "Stats adds 0 tokens per reply (no sent stats yet)"
+    );
+    head.append(tokenNote);
+    section.append(head);
+
+    if (!activeFields.length) {
+      const starterBox = el("div", "lpt-card lpt-stats-starter");
+      starterBox.append(
+        el("p", "lpt-help", "Choose a starting sheet for this chat. You can add, rename, reorder, or remove fields anytime.")
+      );
+      const starterActions = el("div", "lpt-actions lpt-stats-starter-actions");
+      starterActions.append(
+        button("Use D&D-style starter", "lpt-button lpt-stats-starter-btn", () => {
+          const fields = DND_STARTER_SPEC.map((f, i) => ({ id: this.nextStatId(`dnd${i}`), ...f }));
+          void this.change({ edit: { target: "stat", value: { op: "apply_starter", preset: "dnd", fields } } });
+        }),
+        button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section))
+      );
+      starterBox.append(starterActions);
+      section.append(starterBox);
+    }
+
+    const charSection = el("div", "lpt-stats-chars");
+    const charHead = el("div", "lpt-stats-subhead");
+    charHead.append(
+      el("span", "lpt-section-title", "Characters"),
+      el("span", "lpt-counter", `${stats.characters.length}/${STATS_MAX_CHARACTERS}`)
+    );
+    if (stats.characters.length < STATS_MAX_CHARACTERS) {
+      charHead.append(button("+ Track character", "lpt-add lpt-stats-track-btn", () => this.statTrackForm(section)));
+    }
+    charSection.append(charHead);
+    if (stats.characters.length >= STATS_MAX_CHARACTERS) {
+      charSection.append(el("p", "lpt-help lpt-stats-limit", `Limit reached (${STATS_MAX_CHARACTERS}/${STATS_MAX_CHARACTERS}). Stop tracking a character to add another.`));
+    }
+
+    if (!stats.characters.length) {
+      this.empty("No characters tracked yet. Use Track character to pick up to 4 existing contacts.", charSection);
+    } else {
+      for (let ci = 0; ci < stats.characters.length; ci++) {
+        const ch = stats.characters[ci];
+        const chKey = normalize(ch.name);
+        const card = el("details", "lpt-card lpt-note lpt-stats-char");
+        card.open = this.openStatChars.has(chKey) || (this.openStatChars.size === 0 && ci === 0);
+        card.addEventListener("toggle", () => {
+          if (!card.isConnected) return;
+          if (card.open) this.openStatChars.add(chKey);
+          else this.openStatChars.delete(chKey);
+        });
+        const summary = el("summary", "lpt-summary lpt-stats-char-summary");
+        summary.append(el("span", "lpt-note-line lpt-stats-char-name", ch.name));
+        const anyUpdated = activeFields.some(f => ch.values[f.id]?.updated);
+        if (anyUpdated) summary.append(this.updatedBadge());
+        card.append(summary);
+
+        const body = el("div", "lpt-card-body lpt-stats-body");
+        if (!activeFields.length) {
+          body.append(el("p", "lpt-help", "Add sheet fields above to track stats for this character."));
+        } else {
+          for (const field of activeFields) {
+            const cell = ch.values[field.id];
+            const row = el("div", "lpt-stats-row");
+            const labelWrap = el("div", "lpt-stats-label-wrap");
+            labelWrap.append(el("span", "lpt-stats-label", field.label));
+            if (cell?.updated) labelWrap.append(this.updatedBadge());
+            if (!field.sendToAI) labelWrap.append(el("span", "lpt-marker lpt-stats-local-badge", "user only"));
+            row.append(labelWrap);
+
+            if (field.kind === "number") {
+              const min = field.min ?? STATS_DEFAULT_MIN;
+              const max = field.max ?? STATS_DEFAULT_MAX;
+              const current = typeof cell?.value === "number" ? cell.value : (field.start ?? STATS_DEFAULT_START);
+              const stepper = el("div", "lpt-stats-stepper");
+              const dec = button("−", "lpt-button lpt-stats-step", () => {
+                if (current <= min) return;
+                void this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current - 1 } } });
+              });
+              dec.setAttribute("aria-label", `Decrease ${field.label} for ${ch.name}`);
+              dec.disabled = current <= min;
+
+              const valBtn = button(String(current), "lpt-button lpt-stats-val", () => {
+                this.form(section, [{ key: "value", label: `${ch.name} — ${field.label} (${min} to ${max})`, value: String(current), required: true, max: 12 }], values => {
+                  const n = Number(String(values.value).trim());
+                  if (!Number.isFinite(n)) throw new Error("Enter a number.");
+                  return { edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: Math.round(n) } } };
+                });
+              });
+              valBtn.setAttribute("aria-label", `Edit ${field.label} for ${ch.name}`);
+
+              const inc = button("+", "lpt-button lpt-stats-step", () => {
+                if (current >= max) return;
+                void this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current + 1 } } });
+              });
+              inc.setAttribute("aria-label", `Increase ${field.label} for ${ch.name}`);
+              inc.disabled = current >= max;
+
+              stepper.append(dec, valBtn, inc);
+              row.append(stepper);
+              this.fieldControls(row, { target: "stat", name: ch.name, field: field.id }, `${ch.name} ${field.label}`);
+            } else {
+              const currentText = typeof cell?.value === "string" ? cell.value : "";
+              const valBtn = button(currentText || "Tap to set", `lpt-button lpt-stats-text-val${currentText ? "" : " is-empty"}`, () => {
+                this.form(section, [{ key: "value", label: `${ch.name} — ${field.label}`, value: currentText, max: 160 }], values => ({
+                  edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: String(values.value).trim() } },
+                }));
+              });
+              valBtn.setAttribute("aria-label", `Edit ${field.label} for ${ch.name}`);
+              row.append(valBtn);
+            }
+            body.append(row);
+          }
+        }
+        const actions = el("div", "lpt-actions lpt-stats-char-actions");
+        actions.append(button("Stop tracking", "lpt-delete lpt-stats-untrack", () => {
+          void this.change({ edit: { target: "stat", name: ch.name, value: { op: "untrack_character", name: ch.name } } });
+        }));
+        body.append(actions);
+        card.append(body);
+        charSection.append(card);
+      }
+    }
+    section.append(charSection);
+
+    const fieldsDetails = el("details", "lpt-section lpt-stats-fields-section");
+    fieldsDetails.open = this.openStatFields;
+    fieldsDetails.addEventListener("toggle", () => {
+      if (fieldsDetails.isConnected) this.openStatFields = fieldsDetails.open;
+    });
+    const fSummary = el("summary", "lpt-summary lpt-section-header");
+    fSummary.append(
+      el("span", "lpt-section-title", "Sheet fields"),
+      el("span", "lpt-counter", `${activeFields.length}/${STATS_MAX_FIELDS} · ${sentCount}/${STATS_MAX_SENT_FIELDS} AI`)
+    );
+    const fBody = el("div", "lpt-section-body lpt-stats-fields-body");
+    for (let i = 0; i < activeFields.length; i++) {
+      const f = activeFields[i];
+      const fRow = el("div", "lpt-stats-field-row");
+      const meta = el("div", "lpt-stats-field-meta");
+      meta.append(
+        el("span", "lpt-stats-field-name", f.label),
+        el("span", "lpt-help lpt-stats-field-range", f.kind === "number" ? `${f.min ?? STATS_DEFAULT_MIN}–${f.max ?? STATS_DEFAULT_MAX}, start ${f.start ?? STATS_DEFAULT_START}` : "text (user only)")
+      );
+      fRow.append(meta);
+
+      const descId = `lpt-stat-ai-desc-${f.id}`;
+      const toggle = el("label", "lpt-send-ai-toggle");
+      const cb = el("input", "lpt-send-ai-check");
+      cb.type = "checkbox";
+      cb.checked = f.sendToAI;
+      cb.setAttribute("aria-describedby", descId);
+      const sr = el("span", "lpt-sr-only", "Include this in what the AI sees.");
+      sr.id = descId;
+      cb.addEventListener("change", () => {
+        if (cb.checked && !f.sendToAI && sentCount >= STATS_MAX_SENT_FIELDS) {
+          cb.checked = false;
+          this.setError(`Up to ${STATS_MAX_SENT_FIELDS} fields can be sent to the AI. Turn off Send to AI on another field first.`);
+          return;
+        }
+        void this.change({ edit: { target: "stat", value: { op: "update_field", id: f.id, sendToAI: cb.checked } } });
+      });
+      toggle.append(cb, el("span", "lpt-send-ai-label", "Send to AI"), sr);
+
+      const ctrl = el("div", "lpt-stats-field-controls");
+      const up = button("↑", "lpt-button lpt-stats-move", () => {
+        if (i === 0) return;
+        const order = activeFields.map(x => x.id);
+        [order[i - 1], order[i]] = [order[i], order[i - 1]];
+        void this.change({ edit: { target: "stat", value: { op: "reorder_fields", order } } });
+      });
+      up.setAttribute("aria-label", `Move ${f.label} up`);
+      up.disabled = i === 0;
+      const down = button("↓", "lpt-button lpt-stats-move", () => {
+        if (i === activeFields.length - 1) return;
+        const order = activeFields.map(x => x.id);
+        [order[i], order[i + 1]] = [order[i + 1], order[i]];
+        void this.change({ edit: { target: "stat", value: { op: "reorder_fields", order } } });
+      });
+      down.setAttribute("aria-label", `Move ${f.label} down`);
+      down.disabled = i === activeFields.length - 1;
+      const editBtn = button("Edit", "lpt-button lpt-stats-field-edit", () => this.statFieldForm(section, f));
+      const remBtn = button("Remove", "lpt-delete lpt-stats-field-remove", () => {
+        void this.change({ edit: { target: "stat", value: { op: "remove_field", id: f.id } } });
+      });
+      ctrl.append(toggle, up, down, editBtn, remBtn);
+      fRow.append(ctrl);
+      fBody.append(fRow);
+    }
+
+    const addRow = el("div", "lpt-section-add-row");
+    if (activeFields.length < STATS_MAX_FIELDS) {
+      addRow.append(button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section)));
+    } else {
+      addRow.append(el("p", "lpt-help lpt-stats-limit", `Field limit reached (${STATS_MAX_FIELDS}/${STATS_MAX_FIELDS}). Remove a field to add another.`));
+    }
+    fBody.append(addRow);
+    fieldsDetails.append(fSummary, fBody);
+    section.append(fieldsDetails);
+  }
+  private statTrackForm(parent: HTMLElement): void {
+    const doc = this.doc!;
+    const tracked = new Set((doc.state.stats?.characters ?? []).map(c => normalize(c.name)));
+    const available = doc.state.contacts.filter(c => !tracked.has(normalize(c.name)));
+    if (!available.length) {
+      this.setError("No untracked contacts available. Add a contact in Contacts first.");
+      return;
+    }
+    const options: [[string, string], ...Array<[string, string]>] = [
+      ["", "Choose a contact"],
+      ...available.map(c => [c.name, c.name] as [string, string]),
+    ];
+    this.form(parent, [{ key: "name", label: "Character to track", value: "", options, required: true }], values => {
+      const name = String(values.name).trim();
+      if (!name) throw new Error("Choose a contact.");
+      return { edit: { target: "stat", name, value: { op: "track_character", name } } };
+    });
+  }
+  private statFieldForm(parent: HTMLElement, existing?: StatField): void {
+    const fields: FormField[] = [
+      { key: "label", label: `Field label (max ${STATS_MAX_LABEL_LENGTH} chars)`, value: existing?.label ?? "", max: STATS_MAX_LABEL_LENGTH, required: true },
+      ...(!existing ? [{ key: "kind", label: "Kind", value: "number", options: [["number", "Number"], ["text", "Text (user only)"]] as [[string, string], ...Array<[string, string]>], required: true }] : []),
+      ...(!existing || existing.kind === "number" ? [
+        { key: "min", label: "Min", value: String(existing?.min ?? STATS_DEFAULT_MIN), max: 8, required: true },
+        { key: "max", label: "Max", value: String(existing?.max ?? STATS_DEFAULT_MAX), max: 8, required: true },
+        { key: "start", label: "Start value", value: String(existing?.start ?? STATS_DEFAULT_START), max: 8, required: true },
+      ] : []),
+    ];
+    this.form(parent, fields, values => {
+      const label = String(values.label).trim();
+      if (!label || label.length > STATS_MAX_LABEL_LENGTH) throw new Error(`Use a label up to ${STATS_MAX_LABEL_LENGTH} characters.`);
+      if (existing) {
+        if (existing.kind === "number") {
+          const min = Math.round(Number(values.min));
+          const max = Math.round(Number(values.max));
+          const start = Math.round(Number(values.start));
+          if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || !Number.isSafeInteger(start) || min > max || start < min || start > max) {
+            throw new Error("Enter valid integers with min <= start <= max.");
+          }
+          return { edit: { target: "stat", value: { op: "update_field", id: existing.id, label, min, max, start } } };
+        }
+        return { edit: { target: "stat", value: { op: "update_field", id: existing.id, label } } };
+      }
+      const kind = values.kind === "text" ? "text" : "number";
+      const id = this.nextStatId("st");
+      if (kind === "number") {
+        const min = Math.round(Number(values.min));
+        const max = Math.round(Number(values.max));
+        const start = Math.round(Number(values.start));
+        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || !Number.isSafeInteger(start) || min > max || start < min || start > max) {
+          throw new Error("Enter valid integers with min <= start <= max.");
+        }
+        return { edit: { target: "stat", value: { op: "add_field", id, label, kind, min, max, start } } };
+      }
+      return { edit: { target: "stat", value: { op: "add_field", id, label, kind } } };
+    });
+    if (!existing) {
+      const kindSel = parent.querySelector<HTMLSelectElement>('select[name="kind"]');
+      const numInputs = ["min", "max", "start"].map(k => parent.querySelector<HTMLInputElement>(`input[name="${k}"]`)?.closest("label")).filter(Boolean) as HTMLElement[];
+      const toggleNums = () => {
+        const isNum = !kindSel || kindSel.value === "number";
+        for (const el of numInputs) el.hidden = !isNum;
+      };
+      kindSel?.addEventListener("change", toggleNums);
+      toggleNums();
+    }
   }
   private calendar():void{
     const doc=this.doc!,section=el("section","lpt-calendar");this.content.append(section);

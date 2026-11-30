@@ -8,7 +8,7 @@ export const EXTRA_CONTACT_KEYS = ["age", "pronouns", "species", "appearance", "
 export const ALL_CONTACT_KEYS = [...CONTACT_KEYS, ...EXTRA_CONTACT_KEYS] as const;
 export const SECTIONS = ["people", "items", "rules", "plots", "misc"] as const;
 export const SWITCHES = [...SCENE_KEYS.map(k => `scene.${k}`), ...CONTACT_KEYS.map(k => `contacts.${k}`),
-  ...SECTIONS.map(k => `notes.${k}`), "locations", ...Object.values(WEATHER_SWITCHES), "weather.time", "weather.date", "messages","calls","email","bank.balance","bank.transactions","calendar"] as const;
+  ...SECTIONS.map(k => `notes.${k}`), "locations", ...Object.values(WEATHER_SWITCHES), "weather.time", "weather.date", "messages","calls","email","bank.balance","bank.transactions","calendar","stats"] as const;
 export type SceneKey = typeof SCENE_KEYS[number];
 export type ContactKey = typeof CONTACT_KEYS[number];
 export type ExtraContactKey = typeof EXTRA_CONTACT_KEYS[number];
@@ -28,6 +28,7 @@ export interface EmailData {from:string;to?:string;subject:string;body:string;ti
 export type ActivityEntry<T> = T & {id:string;at:Origin;by:"ai"|"user";legacyIds?:string[]};
 export interface Patch {
   calendar?:import("./calendar").CalendarPatch[];
+  stats?:import("./stats").StatPatch[];
   calls?:CallData[];bank?:BankData[];transactions?:TransactionData[];
   scene: Partial<Record<SceneKey, Change>>; weather?: Change; weatherDetails?: Partial<Record<WeatherDetail, Change>>;
   contacts: ContactPatch[]; locations: PlacePatch[]; notes: Partial<Record<Section, NotePatch[]>>;
@@ -40,16 +41,17 @@ export interface Note { name: string; detail: string; context: string; resolved:
   at: Origin; by: "ai" | "user"; addedByUser: boolean; updated: boolean }
 export interface State {
   calendar:import("./calendar").CalendarEvent[];
+  stats:import("./stats").StatsState;
   userVersions?:Record<string,{value:unknown;at:Origin}>;
   calls:ActivityEntry<CallData>[];bank:ActivityEntry<BankData>[];transactions:ActivityEntry<TransactionData>[];emails:(ActivityEntry<EmailData>&{direction:"incoming"|"outgoing"})[];
   scene: Partial<Record<SceneKey, Cell>>; weather?: Cell; weatherDetails?: Partial<Record<WeatherDetail, Cell>>; contacts: Contact[]; locations: Place[];
   notes: Record<Section, Note[]>; messages: SavedMessage[]; notices: string[];
 }
 export const CORE_APPS = ["Scene","Weather","Locations","Notes","Contacts","Messages"] as const;
-export const OPTIONAL_APPS=["Calls","Email","Bank","Calendar"] as const;
+export const OPTIONAL_APPS=["Calls","Email","Bank","Calendar","Stats"] as const;
 export const ALL_APPS=[...CORE_APPS,...OPTIONAL_APPS] as const;
 export type CoreApp=typeof ALL_APPS[number];
-export const APP_FIELDS:Record<CoreApp,string[]>={Scene:SCENE_KEYS.map(k=>`scene.${k}`),Weather:[...Object.values(WEATHER_SWITCHES),"weather.time","weather.date"],Locations:["locations"],Notes:SECTIONS.map(k=>`notes.${k}`),Contacts:CONTACT_KEYS.map(k=>`contacts.${k}`),Messages:["messages"],Calls:["calls"],Email:["email"],Bank:["bank.balance","bank.transactions"],Calendar:["calendar"]};
+export const APP_FIELDS:Record<CoreApp,string[]>={Scene:SCENE_KEYS.map(k=>`scene.${k}`),Weather:[...Object.values(WEATHER_SWITCHES),"weather.time","weather.date"],Locations:["locations"],Notes:SECTIONS.map(k=>`notes.${k}`),Contacts:CONTACT_KEYS.map(k=>`contacts.${k}`),Messages:["messages"],Calls:["calls"],Email:["email"],Bank:["bank.balance","bank.transactions"],Calendar:["calendar"],Stats:["stats"]};
 export interface Settings {
   weatherUnit:"F"|"C";
   apps:Record<CoreApp,boolean>;
@@ -65,7 +67,7 @@ export interface ManualEdit {
   playerAtEdit?:boolean;
   playerWritingAllowed?:boolean;
   id: string; after: string | null; index: number;
-  target: "scene" | "weather" | "contact" | "location" | "note" | "call" | "email" | "bank" | "transaction" | "calendar";
+  target: "scene" | "weather" | "contact" | "location" | "note" | "call" | "email" | "bank" | "transaction" | "calendar" | "stat";
   name?: string; rename?: string; field?: string; section?: Section; value?: unknown; remove?: boolean;
 }
 export interface Accepted { bankProof?:BankData[];at: Origin; patch: Patch; emails?:EmailData[]; texts: TextData[]; role: "user" | "assistant"; name?: string; prose: string }
@@ -137,6 +139,6 @@ export function effectiveDocument<T extends {settings:Settings}>(doc:T):T {
   return {...doc,settings:{...doc.settings,enabled}};
 }
 export const emptyPatch = (): Patch => ({ scene: {}, contacts: [], locations: [], notes: {} });
-export const emptyState = (): State => ({ calendar:[],calls:[],bank:[],transactions:[],emails:[],scene: {}, contacts: [], locations: [], notes: { people: [], items: [], rules: [], plots: [], misc: [] }, messages: [], notices: [] });
+export const emptyState = (): State => ({ calendar:[],stats:{fields:[],characters:[]},calls:[],bank:[],transactions:[],emails:[],scene: {}, contacts: [], locations: [], notes: { people: [], items: [], rules: [], plots: [], misc: [] }, messages: [], notices: [] });
 export const emptyDocument = (chatId: string): Document => ({ contactInfo:{},schema: 2, chatId, revision: 0,
   settings: defaults(), edits: [], accepted: [], state: emptyState(), playerNames: [], rejected: [], notices: [], inferences: [], helperEntries: [], helperAttempts: [] });

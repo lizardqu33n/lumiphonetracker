@@ -1,4 +1,5 @@
 import {validateCalendar} from "./calendar";
+import {checkStatEditConstraints,validateStatsState} from "./stats";
 import {makeUndo,readUndo,restoreUndo,changeLabel} from "./manual-undo";
 import {Buffer} from "node:buffer";
 import {fingerprint,jsonBytes,type PerformanceSample} from "./performance";
@@ -112,7 +113,7 @@ export function readDocument(raw: string, chatId: string): Document {
 export function validateEdit(value: unknown): ManualEdit {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id ||
     !(value.after === null || typeof value.after === "string") || !Number.isInteger(value.index) || (value.index as number) < -1 ||
-    !["scene", "weather", "contact", "location", "note","call","email","bank","transaction","calendar"].includes(String(value.target)) ||
+    !["scene", "weather", "contact", "location", "note","call","email","bank","transaction","calendar","stat"].includes(String(value.target)) ||
     (value.remove !== undefined && typeof value.remove !== "boolean")||(value.playerWritingAllowed!==undefined&&typeof value.playerWritingAllowed!=="boolean")||(value.playerAtEdit!==undefined&&typeof value.playerAtEdit!=="boolean")) throw new Error("Invalid edit");
   if(value.source!==undefined&&!["setup","merge","lock"].includes(String(value.source)))throw Error("Invalid edit source");if(value.editedFields!==undefined&&(!Array.isArray(value.editedFields)||value.editedFields.some(f=>typeof f!=="string")))throw Error("Invalid edited fields");
   const edit = value as unknown as ManualEdit;
@@ -319,6 +320,7 @@ export class PhoneStore {
         // Anchor/revision/identity come from the saved history, never from UI claims.
         const last = [...rows].sort((a, b) => a.index_in_chat - b.index_in_chat).at(-1);
         const edit = validateEdit({ ...input,source:isRecord(update.fieldControl)&&update.fieldControl.action==="lock"?"lock":undefined,editedFields:isRecord(update.fieldControl)?input.editedFields:undefined,...(input.target==="contact"?{playerAtEdit:doc.state.contacts.some(c=>c.player&&[input.name,input.rename].some(n=>typeof n==="string"&&normalize(n)===normalize(c.name)))}:{}),playerWritingAllowed:doc.settings.aiPlayerTexts, id: crypto.randomUUID(), after: last?.id ?? null, index: last?.index_in_chat ?? -1 });
+        if (edit.target === "stat") checkStatEditConstraints(doc.state.stats, edit.value);
         if (edit.target === "note" && edit.section && !edit.remove) {
           const notes = doc.state.notes[edit.section];
           const existing = notes.some(n => normalize(n.name) === normalize(edit.name ?? ""));
@@ -327,7 +329,7 @@ export class PhoneStore {
         }
         if(edit.target==="contact"&&isRecord(edit.value)&&doc.state.contacts.some(c=>c.player&&[edit.name,edit.rename].some(n=>typeof n==="string"&&normalize(n)===normalize(c.name)))&&Object.keys(edit.value).some(k=>!["physical","position","attire",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(k)))throw Error("Invalid player/contact field");
         if(edit.target==="contact"&&edit.remove)for(const m of Object.values(doc.contactMerges??{}))if(normalize(canonicalContact(doc,m.from))===normalize(edit.name??""))doc.edits.push({...edit,id:crypto.randomUUID(),name:m.from});
-        if(edit.rename&&edit.name)for(const [key,on]of Object.entries(doc.fieldLocks??{})){const [target,name,section,field]=JSON.parse(key);if(target===edit.target&&name===normalize(edit.name)&&(target!=="note"||section===edit.section)){doc.fieldLocks![fieldKey({target,name:edit.rename,section,field})]=on;delete doc.fieldLocks![key];}}
+        if(edit.rename&&edit.name)for(const [key,on]of Object.entries(doc.fieldLocks??{})){const [target,name,section,field]=JSON.parse(key);if((target===edit.target||(edit.target==="contact"&&target==="stat"))&&name===normalize(edit.name)&&(target!=="note"||section===edit.section)){doc.fieldLocks![fieldKey({target,name:edit.rename,section,field})]=on;delete doc.fieldLocks![key];}}
         doc.edits.push(edit);
       }
       if(isRecord(update.edit)&&update.edit.target==="contact"&&typeof update.edit.name==="string"&&doc.contactInfo){const key=normalize(update.edit.name);if(update.edit.remove)delete doc.contactInfo[key];else if(typeof update.edit.rename==="string"&&doc.contactInfo[key]){doc.contactInfo[normalize(update.edit.rename)]={...doc.contactInfo[key],name:update.edit.rename};if(normalize(update.edit.rename)!==key)delete doc.contactInfo[key];}}
@@ -442,5 +444,6 @@ function materialized(raw:string,chatId:string):Document|null {
  doc.playerNames=value.playerNames as string[];doc.currentPlayer=value.currentPlayer as string|undefined;
  if(s.calendar!==undefined&&(!Array.isArray(s.calendar)||s.calendar.length>30))throw Error("Invalid calendar state");
  const calendar=Array.isArray(s.calendar)?s.calendar.map(v=>{if(!isRecord(v)||!origin(v.at)||!["ai","user"].includes(String(v.by))||typeof v.updated!=="boolean")throw Error("Invalid calendar state");const fields=validateCalendar({name:v.name,date:v.date,time:v.time,alarm:v.alarm,completed:v.completed},true);return {...fields,at:v.at,by:v.by,updated:v.updated};}):[];
- doc.state={...s,calendar} as unknown as Document["state"];return doc;
+ const stats=validateStatsState(s.stats);
+ doc.state={...s,calendar,stats} as unknown as Document["state"];return doc;
 }

@@ -931,11 +931,15 @@ The Weather card uses the Contact page colors and spacing by default. Define the
 | `--lpt-weather-small-size` | Description, chip and controls text size. |
 | `--lpt-weather-font` | Weather font family. |
 | `--lpt-weather-target` | Minimum height of editable values. |
+| `--lpt-weather-corner-badge-top` | Top offset of the Weather card's corner `edited by you` badge (`6px` default). |
+| `--lpt-weather-corner-badge-left` | Left offset of the Weather card's corner `edited by you` badge (`6px` default). |
+| `--lpt-weather-controls-gap` | Top spacing above the Weather `Locks and restore` disclosure (`var(--lpt-weather-gap, 10px)` default). |
 
 | Class | Part of the screen |
 | --- | --- |
 | `.lpt-weather` | Weather app screen. |
 | `.lpt-weather-card` | Condition, temperature and extras card. |
+| `.lpt-weather-corner-badge` | Top-left corner tag placement for the Weather card's `.lpt-marker` badge (`edited by you`). |
 | `.lpt-weather-hero` | Centered condition, temperature and description group. |
 | `.lpt-weather-condition` | Editable condition control. |
 | `.lpt-weather-icon` | Embedded pixel art sprite. |
@@ -1220,6 +1224,8 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `--lpt-badge-worn` | Tint derived from `--lpt-tint-scene` | Background tint for worn attire badges. |
 | `--lpt-badge-removed` | Tint derived from `--lpt-tint-locations` | Background tint for removed attire badges (dashed border). |
 | `--lpt-badge-appearance` | Tint derived from `--lpt-tint-messages` | Background tint for appearance extra-field badges. |
+| `--lpt-tint-calendar` | `color-mix(in srgb, var(--lpt-theme-accent) 30%, #9ee3cf 70%)` | Calendar Home icon color and tinted tile fill (`--lpt-calendar-icon-fill` defaults to this variable). |
+| `--lpt-tint-stats` | `color-mix(in srgb, var(--lpt-theme-accent) 28%, #f4a4c0 72%)` | Stats Home icon color and tinted rose tile fill. |
 
 | Class | Purpose |
 | --- | --- |
@@ -1247,3 +1253,28 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `.lpt-send-ai-toggle` / `.lpt-send-ai-check` / `.lpt-send-ai-label` | Native `Send to AI` checkbox row control on accepted extra fields and custom details. |
 | `.lpt-send-ai-note` | Small live token estimate note (`Send to AI adds about N tokens`) shown for NPCs when any item is flagged. |
 | `.lpt-sr-only` | Visually hidden accessible description (`Include this in what the AI sees.`). |
+
+# Interactive icon button sizing
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `--lpt-icon-btn-size` | `44px` | Minimum width and height of interactive icon-only buttons in the phone UI (bottom nav, action icons, locks, contact/call shortcuts, floating launcher). |
+| `--lpt-icon-btn-pad` | `0px` | Inner padding of interactive icon-only buttons in the phone UI; child `<img>` fills the box with `object-fit: contain` and `image-rendering: pixelated`. |
+| `--lpt-side-icon-btn-size` | `44px` | Minimum width and height of interactive icon buttons in the sidebar (toolbar buttons, `?` help toggle, App Store add/remove buttons). |
+| `--lpt-side-icon-btn-pad` | `0px` | Inner padding of interactive icon buttons in the sidebar. |
+
+# Stats screen
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `--lpt-stats-gap` | `8px` | Vertical and horizontal spacing between Stats cards, rows, and controls. |
+| `--lpt-stats-step-size` | `44px` | Minimum tap target width and height for `-`/`+` steppers, numeric value buttons, and field reorder controls. |
+
+| Class | Purpose |
+| --- | --- |
+| `.lpt-stats` / `.lpt-stats-head` / `.lpt-stats-token-note` | Stats app screen wrapper and live per-reply token estimate note. |
+| `.lpt-stats-starter` / `.lpt-stats-starter-actions` / `.lpt-stats-starter-btn` | Empty-sheet D&D starter / custom field prompt card. |
+| `.lpt-stats-chars` / `.lpt-stats-char` / `.lpt-stats-char-summary` / `.lpt-stats-body` | Expandable character stat sheet cards (Notes card pattern). |
+| `.lpt-stats-row` / `.lpt-stats-label-wrap` / `.lpt-stats-label` / `.lpt-stats-local-badge` | Individual stat row with label, `Updated` badge, and optional `user only` tag. |
+| `.lpt-stats-stepper` / `.lpt-stats-step` / `.lpt-stats-val` / `.lpt-stats-text-val` | Number `-`/`+` steppers, tap-to-type value control, and inline text value control. |
+| `.lpt-stats-fields-section` / `.lpt-stats-field-row` / `.lpt-stats-field-controls` / `.lpt-stats-move` | Collapsible sheet field manager with per-field `.lpt-send-ai-toggle` checkbox, reorder, edit, and remove controls. |

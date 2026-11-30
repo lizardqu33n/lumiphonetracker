@@ -1,4 +1,5 @@
 import {applyCalendar,calendarEdit} from "./calendar";
+import {applyStatEdit,applyStats,clearStatUpdated} from "./stats";
 import { WEATHER_DETAILS, WEATHER_KEYS, WEATHER_ALERT_ENDED, alertEndedIn, statedTemperature, type WeatherDetail } from "./weather-fields";
 import {canonicalContact,projectMerges} from "./contact-merge";
 import {captureUserVersion,fieldAllows} from "./field-protection";
@@ -49,7 +50,7 @@ function legacyPatch(content: string): Patch | null {
 
 export function replay(document: Document, rows: StoryRow[], playerNames: string[], report?: (row: StoryRow, issues: ParseIssue[]) => void, incremental?:{lastUser?:StoryRow}): Document {
   const next:Document = structuredClone(incremental?document:{...document,state:emptyState(),accepted:[]});
-  const state = next.state; state.notices = [...document.notices];
+  const state = next.state; state.notices = incremental ? [...document.notices] : document.notices.filter(n => !n.startsWith("Stats: "));
   const players = new Set(playerNames.map(normalize).filter(Boolean));
   // A saved user message is authoritative evidence of that row's author name.
   for (const row of rows) if (row.role === "user" && row.name?.trim()) players.add(normalize(row.name));
@@ -115,7 +116,13 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
   const editsByIndex = new Map<number, ManualEdit[]>();
   for (const edit of next.edits) {
     const anchor = rowsById.get(edit.after??"");
-    const index = anchor?.index_in_chat ?? Math.min(edit.index, sorted.at(-1)?.index_in_chat ?? -1);
+    let index: number;
+    if (anchor) index = anchor.index_in_chat;
+    else if (edit.target === "stat") {
+      let prev = -1;
+      for (const r of sorted) if (r.index_in_chat < edit.index) prev = r.index_in_chat;
+      index = prev;
+    } else index = Math.min(edit.index, sorted.at(-1)?.index_in_chat ?? -1);
     editsByIndex.set(index, [...editsByIndex.get(index) ?? [], edit]);
   }
   const manualAt = (index: number) => {
@@ -178,6 +185,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
         else if (WEATHER_DETAILS.includes(key as WeatherDetail) && prior.patch.weatherDetails?.[key as WeatherDetail]) (patch.weatherDetails??={})[key as WeatherDetail]=prior.patch.weatherDetails[key as WeatherDetail];
         else if (key === "contacts") patch.contacts = prior.patch.contacts;
         else if(key==="calendar")patch.calendar=prior.patch.calendar;
+        else if(key==="stats")patch.stats=prior.patch.stats;
         else if (key === "locations") patch.locations = prior.patch.locations;
         else if (SECTIONS.includes(key as never)) patch.notes[key as Section] = prior.patch.notes[key as Section];
       }
@@ -185,7 +193,7 @@ export function replay(document: Document, rows: StoryRow[], playerNames: string
       const emails=parsed.badEmails&&prior?[...parsed.emails,...(prior.emails??[]).filter(old=>!parsed.emails.some(e=>e.from===old.from&&e.subject===old.subject&&e.time===old.time))]:parsed.emails;
       const accepted: Accepted = { at, patch, texts,emails, role: row.role, ...(row.name ? { name: row.name } : {}), prose: "" };
       next.accepted.push(accepted);
-      if (row.role === "assistant") applyAI(next, patch, at, parsed.prose, players, tombstones, knownNotes);
+      if (row.role === "assistant") { clearStatUpdated(next.state); applyAI(next, patch, at, parsed.prose, players, tombstones, knownNotes); applyStats(next, patch.stats ?? [], at, parsed.prose); }
       applyCalendar(next,patch.calendar??[],at,parsed.prose,tombstones,reservedCalendar);
 
       const needsBankFallback=parsed.patch===null||parsed.invalidFields.some(k=>k==="bank"||k.startsWith("bank:"));
@@ -346,6 +354,7 @@ function applyAI(doc: Document, patch: Patch, at: Origin, prose: string, players
 export function applyManual(state:State,edit:ManualEdit,players:Set<string>,tombstones:Set<string>,allowPlayer=false):void {applyManualValue(state,edit,players,tombstones,allowPlayer);captureUserVersion(state,edit);}
 function applyManualValue(state: State, edit: ManualEdit, players: Set<string>, tombstones: Set<string>,allowPlayer=false): void {
   if(calendarEdit(state,edit,tombstones))return;
+  if(edit.target==="stat"){applyStatEdit(state,edit,{id:`edit:${edit.id}`,index:edit.index,variant:"user"});return;}
   if(applyActivityEdit(state,edit,tombstones,players,allowPlayer||edit.playerWritingAllowed===true))return;
   const at = { id: `edit:${edit.id}`, index: edit.index, variant: "user" };
   if (edit.target === "scene" || edit.target === "weather") {
@@ -367,6 +376,9 @@ function applyManualValue(state: State, edit: ManualEdit, players: Set<string>, 
     const present = state.scene.present;
     if (present && Array.isArray(present.value) && present.value.some(n => normalize(n) === key)) {
       state.scene.present = { value: present.value.map(n => normalize(n) === key ? newName : n), by: edit.source?"ai":"user", at, inferred: false };
+    }
+    if (state.stats?.characters) {
+      for (const ch of state.stats.characters) if (normalize(ch.name) === key) ch.name = newName;
     }
   };
   if (edit.target === "contact") {

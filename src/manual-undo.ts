@@ -19,6 +19,6 @@ export function readUndo(v:unknown):UndoRecord|undefined{
 export function restoreUndo(doc:Document,record:UndoRecord):void{for(const [key,value]of Object.entries(record.values))(doc as unknown as Record<string,unknown>)[key]=structuredClone(value);for(const key of record.missing)delete (doc as unknown as Record<string,unknown>)[key];delete doc.manualUndo;}
 export function changeLabel(change:{edit?:unknown;settings?:unknown;mergeContacts?:unknown;portrait?:unknown;contactInfo?:unknown;contactSendToAI?:unknown;fieldControl?:unknown}):string{
  if(change.mergeContacts)return "Contacts merged";
- if(change.edit&&isRecord(change.edit)){const names:Record<string,string>={scene:"Scene",weather:"Weather",contact:"Contact",location:"Location",note:"Note",call:"Call",email:"Email",bank:"Account",transaction:"Transaction",calendar:"Event"};return `${names[String(change.edit.target)]??"Tracker"} ${change.edit.remove?"deleted":"updated"}`;}
+ if(change.edit&&isRecord(change.edit)){const names:Record<string,string>={scene:"Scene",weather:"Weather",contact:"Contact",location:"Location",note:"Note",call:"Call",email:"Email",bank:"Account",transaction:"Transaction",calendar:"Event",stat:"Stats"};return `${names[String(change.edit.target)]??"Tracker"} ${change.edit.remove?"deleted":"updated"}`;}
  if(change.portrait||change.contactInfo||change.contactSendToAI)return "Contact updated";if(change.fieldControl)return "Field protection updated";if(change.settings)return "Settings saved";return "Tracker updated";
 }

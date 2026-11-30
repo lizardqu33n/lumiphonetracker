@@ -17,7 +17,8 @@ export function projectMerges(doc:Document,index:number):void {
   if(!target){target={...source,name};state.contacts.push(target);}else{for(const [f,v]of Object.entries(source.fields))if(!target.fields[f as keyof typeof target.fields])Object.assign(target.fields,{[f]:v});target.player=target.player||source.player;target.editedByUser=target.editedByUser||source.editedByUser;target.addedBySetup=target.addedBySetup||source.addedBySetup;target.lastSeen??=source.lastSeen;}
   if(target.player)for(const f of Object.keys(target.fields))if(!["physical","position","attire",...(EXTRA_CONTACT_KEYS as readonly string[])].includes(f))delete target.fields[f as keyof typeof target.fields];
   state.contacts=state.contacts.filter(c=>c!==source);if(Array.isArray(state.scene.present?.value))state.scene.present!.value=[...new Set(state.scene.present!.value.map(n=>normalize(n)===normalize(m.from)?name:n))];
-  for(const [id,v]of Object.entries(state.userVersions??{})){const [kind,n,section,f]=JSON.parse(id);if(kind==="contact"&&n===normalize(m.from)){const dest=fieldKey({target:"contact",name,field:f});if(!state.userVersions![dest])state.userVersions![dest]=v;delete state.userVersions![id];}}
+  if(state.stats?.characters){const srcStat=state.stats.characters.find(c=>normalize(c.name)===normalize(m.from));if(srcStat){const dstStat=state.stats.characters.find(c=>normalize(c.name)===key);if(!dstStat)srcStat.name=name;else{for(const [fid,val]of Object.entries(srcStat.values))if(!dstStat.values[fid])dstStat.values[fid]=val;state.stats.characters=state.stats.characters.filter(c=>c!==srcStat);}}}
+  for(const [id,v]of Object.entries(state.userVersions??{})){const [kind,n,section,f]=JSON.parse(id);if((kind==="contact"||kind==="stat")&&n===normalize(m.from)){const dest=fieldKey({target:kind,name,field:f});if(!state.userVersions![dest])state.userVersions![dest]=v;delete state.userVersions![id];}}
  }
 }
 export function mergeContacts(doc:Document,from:string,into:string,after:string|null,index:number):void {
@@ -30,7 +31,7 @@ export function mergeContacts(doc:Document,from:string,into:string,after:string|
  merged.fakeFields=["phone","email"].filter(f=>f==="phone"?(merged.phone===bi.phone?bi.fakeFields?.includes(f):ai.fakeFields?.includes(f)):(merged.email===bi.email?bi.fakeFields?.includes(f):ai.fakeFields?.includes(f)));
  (doc.contactInfo??={})[normalize(b.name)]=readContactInfo(merged,b.name);delete doc.contactInfo[normalize(a.name)];
  if(doc.portraits?.[normalize(a.name)]&&!doc.portraits[normalize(b.name)])doc.portraits[normalize(b.name)]=doc.portraits[normalize(a.name)];if(doc.portraits)delete doc.portraits[normalize(a.name)];
- for(const [id,on]of Object.entries(doc.fieldLocks??{})){const [kind,n,,field]=JSON.parse(id);if(kind==="contact"&&n===normalize(a.name)){if(on)(doc.fieldLocks??={})[fieldKey({target:"contact",name:b.name,field})]=true;delete doc.fieldLocks![id];}}
+ for(const [id,on]of Object.entries(doc.fieldLocks??{})){const [kind,n,,field]=JSON.parse(id);if((kind==="contact"||kind==="stat")&&n===normalize(a.name)){if(on)(doc.fieldLocks??={})[fieldKey({target:kind,name:b.name,field})]=true;delete doc.fieldLocks![id];}}
  for(const [id,on]of Object.entries(doc.contactSendToAI??{})){try{const [n,kind,field]=readSendToAIKey(id);if(n===normalize(a.name)){const dest=sendToAIKey(b.name,kind,field);if((doc.contactSendToAI??={})[dest]===undefined)doc.contactSendToAI![dest]=on;delete doc.contactSendToAI![id];}}catch{}}
  (doc.contactMerges??={})[normalize(a.name)]={from:a.name,into:b.name,after,index};projectMerges(doc,index);
 }

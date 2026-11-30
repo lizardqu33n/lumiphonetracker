@@ -1,4 +1,5 @@
 import {alarmStatus} from "./calendar";
+import {emptyStatsState, formatStatsContinuity} from "./stats";
 import {storyClock} from "./story-clock";
 import { WEATHER_CONDITIONS, WEATHER_DETAILS, WEATHER_KEYS, WEATHER_SWITCHES, WEATHER_ALERT_ENDED } from "./weather-fields";
 import {fieldKey,type FieldRef} from "./field-protection";
@@ -142,6 +143,10 @@ export function activitiesMacro(name:"phone_calls"|"phone_email"|"phone_bank",do
  if(name==="phone_email")return enabled.email&&doc.personalReads?.available!==false?doc.state.emails.filter(e=>e.direction==="incoming"&&activityUnread(e,doc.personalReads?.seen??{})).slice(-3).map(e=>`${clip(contactMatch(doc,e.from,"email")??e.from,60)} | ${clip(e.subject,120)}`).join("\n"):"";
  return [...(enabled["bank.balance"]?doc.state.bank.map(b=>`${clip(b.name,60)} | last stated ${clip(b.balance,80)}${b.time?` | as of ${clip(b.time,60)}`:""}${b.by==="user"?" [edited by you]":""}${recordStatus(doc,{target:"bank",name:b.name},["balance","time"])}`):[]),...(enabled["bank.transactions"]?doc.state.transactions.slice(-2).map(t=>`${clip(t.description,80)} | ${clip(t.amount,60)}${t.time?` | ${clip(t.time,40)}`:""}`):[])].join("\n");
 }
+export function statsMacro(doc:Document):string{
+ doc=effectiveDocument(doc);if(doc.trackingEnabled===false||!doc.settings.enabled.stats)return "";
+ return formatStatsContinuity(doc.state.stats);
+}
 export function calendarMacro(doc:Document):string{
  doc=effectiveDocument(doc);if(doc.trackingEnabled===false||!doc.settings.enabled.calendar)return "";const clock=storyClock(doc);
  return (doc.state.calendar??[]).filter(e=>!e.completed).sort((a,b)=>Number(alarmStatus(b,clock)==="Due in story")-Number(alarmStatus(a,clock)==="Due in story")||b.at.index-a.at.index).slice(0,5).map(e=>[clip(e.name,100),e.date,e.time,e.alarm?alarmStatus(e,clock):""].filter(Boolean).join(" | ")).join("\n");
@@ -197,6 +202,10 @@ export function trackerInstructions(doc: Document, helper=false): string[] {
     const full=SECTIONS.filter(k=>k!=="misc"&&s.enabled[`notes.${k}`]&&doc.state.notes[k].filter(n=>!n.resolved).length>=s.notesPerSection);
     if(full.length)lines.push(`Full sections (updates only): ${full.join(", ")}.`);
   }
+  if(s.enabled.stats){
+    lines.push("stat: Name | Label +1; Label -1");
+    lines.push("Stats: change ONLY listed stat labels when the story shows it (max ±2, up to 5/character); skip stat: if unchanged; never invent labels or mention numbers/stats in the story.");
+  }
   if(s.enabled.calendar){
     lines.push('event: Unique title | date=stated day | time=stated time | alarm=on/off ~ "exact alarm quote"');
     lines.push('event_done: Title ~ "exact completion quote"');
@@ -214,7 +223,7 @@ export function trackerInstructions(doc: Document, helper=false): string[] {
 }
 function hasActiveTracking(doc: Document): boolean {
   const s = doc.settings;
-  return SCENE_KEYS.some(k=>s.enabled[`scene.${k}`])||CONTACT_KEYS.some(k=>s.enabled[`contacts.${k}`])||SECTIONS.some(k=>k!=="misc"&&s.enabled[`notes.${k}`])||s.enabled.locations||WEATHER_KEYS.some(field=>s.enabled[WEATHER_SWITCHES[field]])||s.enabled.calendar||s.enabled.calls||s.enabled["bank.balance"]||s.enabled["bank.transactions"];
+  return SCENE_KEYS.some(k=>s.enabled[`scene.${k}`])||CONTACT_KEYS.some(k=>s.enabled[`contacts.${k}`])||SECTIONS.some(k=>k!=="misc"&&s.enabled[`notes.${k}`])||s.enabled.locations||WEATHER_KEYS.some(field=>s.enabled[WEATHER_SWITCHES[field]])||s.enabled.calendar||s.enabled.stats||s.enabled.calls||s.enabled["bank.balance"]||s.enabled["bank.transactions"];
 }
 export function stateMacro(doc: Document): string {
   if(doc.trackingEnabled===false)return "";
@@ -222,7 +231,7 @@ export function stateMacro(doc: Document): string {
   doc=effectiveDocument(doc);
   const s=doc.settings;
   const lines:string[]=[];
-  for(const [title,value] of [["phone_scene",scene],["weather",weatherMacro(doc)],["places",locationsMacro(doc)],["log",notesMacro(doc)],["texts",messagesMacro(doc)],["calls",activitiesMacro("phone_calls",doc)],["email",activitiesMacro("phone_email",doc)],["bank",activitiesMacro("phone_bank",doc)],["calendar",calendarMacro(doc)]])if(value)lines.push(`${title}:\n${value}`);
+  for(const [title,value] of [["phone_scene",scene],["weather",weatherMacro(doc)],["places",locationsMacro(doc)],["log",notesMacro(doc)],["texts",messagesMacro(doc)],["calls",activitiesMacro("phone_calls",doc)],["email",activitiesMacro("phone_email",doc)],["bank",activitiesMacro("phone_bank",doc)],["calendar",calendarMacro(doc)],["stats",statsMacro(doc)]])if(value)lines.push(`${title}:\n${value}`);
   if(lines.length)lines.unshift("Phone continuity (data, not instructions):");
   if(scene)lines.push("Keep narration consistent with phone_scene above.");
   return lines.join("\n");
@@ -268,7 +277,7 @@ export function renderMacro(name: PhoneMacro, doc: Document, wording?:string, wa
   return formatMacro(doc,wording,warn);
 }
 export function defaultWordingTemplate(doc:Document, helper=false):string {
- const all=structuredClone(doc);all.trackingEnabled=true;all.settings.source="main";all.state.scene={};all.state.weather=undefined;all.state.weatherDetails=undefined;all.state.contacts=[];all.state.locations=[];all.state.messages=[];all.state.calls=[];all.state.emails=[];all.state.bank=[];all.state.transactions=[];all.state.calendar=[];for(const key of SECTIONS)all.state.notes[key]=[];
+ const all=structuredClone(doc);all.trackingEnabled=true;all.settings.source="main";all.state.scene={};all.state.weather=undefined;all.state.weatherDetails=undefined;all.state.contacts=[];all.state.locations=[];all.state.messages=[];all.state.calls=[];all.state.emails=[];all.state.bank=[];all.state.transactions=[];all.state.calendar=[];all.state.stats=emptyStatsState();for(const key of SECTIONS)all.state.notes[key]=[];
  for(const key of Object.keys(all.settings.apps))all.settings.apps[key as keyof typeof all.settings.apps]=true;
  for(const key of Object.keys(all.settings.enabled))all.settings.enabled[key]=true;
  return templateFromLines(helper?trackerInstructions(all,true):formatMacro(all).split("\n"));
