@@ -442,7 +442,7 @@ export class PhoneView {
         return { edit: { target, ...(contact ? { name: contact.name, value: { [key]: value } } : { field: key, value }) } };
       });
     };
-    const b: HTMLElement = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : ""}`, openEdit);
+    const b: HTMLElement = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : ""}`, openEdit);
     if (key === "present") {
       const editTrigger = el("button", "lpt-field-label lpt-present-edit", name);
       editTrigger.type = "button"; editTrigger.setAttribute("aria-label", `Edit ${name}`); editTrigger.title = `Edit ${name}`;
@@ -604,7 +604,7 @@ export class PhoneView {
       if(origin!==this.chatEpoch||!parent.isConnected)return;
       const row = el("div", "lpt-actions"); row.append(el("span", "lpt-help", "Delete this entry?"),
         button("Delete", "lpt-delete", () => { if(origin===this.chatEpoch)void this.change({ edit: { ...edit, remove: true } }); }),
-        button("Cancel", "lpt-cancel", () => row.remove())); b.replaceWith(row);
+        button("Cancel", "lpt-cancel", () => row.replaceWith(b))); b.replaceWith(row);
     }); parent.append(b);
   }
   private contactIcon(key:keyof typeof CONTACT_ICONS):HTMLImageElement {if(key==="addDetail")return actionImage("add");const img=el("img","lpt-contact-action-icon");img.src=CONTACT_ICONS[key];img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;return img;}
@@ -613,7 +613,7 @@ export class PhoneView {
     const section=el("section","lpt-contacts");this.content.append(section);
     const c=this.doc!.state.contacts.find(c=>normalize(c.name)===this.selectedContact);
     if(c){this.contactPage(section,c);return;}this.selectedContact=null;
-    const heading=el("header","lpt-contact-list-header");heading.append(el("h2","lpt-contact-list-title","Contacts"));const add=button("","lpt-add lpt-contact-add lpt-icon-action",()=>this.contactForm(section));add.setAttribute("aria-label","Add contact");add.title="Add contact";add.append(this.contactIcon("addDetail"));heading.append(add);section.append(heading);
+    const heading=el("header","lpt-contact-list-header");const add=button("","lpt-add lpt-contact-add lpt-icon-action",()=>this.contactForm(section));add.setAttribute("aria-label","Add contact");add.title="Add contact";add.append(this.contactIcon("addDetail"));heading.append(add);section.append(heading);
     const sorted=[...this.doc!.state.contacts].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));let letter="";
     for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=contactInfoFor(this.doc!,c);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles.map(r=>cleanStoredText(r)).filter(Boolean):[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
     if(!sorted.length){section.classList.add("is-empty");this.empty("No contacts yet. Add a contact or let the story establish one.",section);}

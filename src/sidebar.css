@@ -874,6 +874,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-sidebar {
   --lpt-side-icon-btn-size: 44px;
   --lpt-side-icon-btn-pad: 0px;
+  --lpt-side-action-icon-pad: 12px;
 }
 .lpt-toolbar-button {
   box-sizing: border-box;
@@ -906,7 +907,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   height: var(--lpt-side-icon-btn-size);
   min-width: var(--lpt-side-icon-btn-size);
   min-height: var(--lpt-side-icon-btn-size);
-  padding: var(--lpt-side-icon-btn-pad);
+  padding: var(--lpt-side-action-icon-pad);
   display: inline-grid;
   place-items: center;
   overflow: hidden;

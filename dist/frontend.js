@@ -2674,7 +2674,7 @@ class PhoneView {
         return { edit: { target, ...contact ? { name: contact.name, value: { [key]: value } } : { field: key, value } } };
       });
     };
-    const b = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : ""}`, openEdit);
+    const b = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : ""}`, openEdit);
     if (key === "present") {
       const editTrigger = el("button", "lpt-field-label lpt-present-edit", name);
       editTrigger.type = "button";
@@ -2930,7 +2930,7 @@ class PhoneView {
       row.append(el("span", "lpt-help", "Delete this entry?"), button("Delete", "lpt-delete", () => {
         if (origin === this.chatEpoch)
           this.change({ edit: { ...edit, remove: true } });
-      }), button("Cancel", "lpt-cancel", () => row.remove()));
+      }), button("Cancel", "lpt-cancel", () => row.replaceWith(b)));
       b.replaceWith(row);
     });
     parent.append(b);
@@ -2962,7 +2962,6 @@ class PhoneView {
     }
     this.selectedContact = null;
     const heading = el("header", "lpt-contact-list-header");
-    heading.append(el("h2", "lpt-contact-list-title", "Contacts"));
     const add = button("", "lpt-add lpt-contact-add lpt-icon-action", () => this.contactForm(section));
     add.setAttribute("aria-label", "Add contact");
     add.title = "Add contact";
@@ -8453,6 +8452,7 @@ var styles_default = `/* =======================================================
 .lpt-root {
   --lpt-icon-btn-size: 44px;
   --lpt-icon-btn-pad: 6px;
+  --lpt-action-icon-pad: 12px;
   --lpt-lock-icon-pad: 12px;
 }
 .lpt-root :is(
@@ -8502,6 +8502,18 @@ var styles_default = `/* =======================================================
   max-height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
+}
+.lpt-root :is(
+  .lpt-image-action,
+  .lpt-icon-action,
+  .lpt-add,
+  .lpt-delete,
+  .lpt-edit,
+  .lpt-contact-edit,
+  .lpt-contact-link,
+  .lpt-call-quick-btn
+):has(> img:only-child) {
+  padding: var(--lpt-action-icon-pad);
 }
 .lpt-root :is(.lpt-field-lock, .lpt-field-restore):has(> img:only-child) {
   padding: var(--lpt-lock-icon-pad);
@@ -8657,6 +8669,57 @@ var styles_default = `/* =======================================================
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Scene lock consistency (top-right across all Scene fields) & larger Scene time */
+.lpt-root {
+  --lpt-scene-time-size: var(--lpt-location-size);
+}
+.lpt-scene-when > .lpt-field-unit > .lpt-field {
+  padding-right: var(--lpt-contact-target);
+  padding-bottom: var(--lpt-space);
+}
+.lpt-scene-when > .lpt-field-unit > .lpt-field-controls {
+  top: 0;
+  bottom: auto;
+  right: 0;
+  left: auto;
+}
+.lpt-scene-time .lpt-field-value {
+  font-size: var(--lpt-scene-time-size);
+  font-weight: var(--lpt-strong-weight);
+  line-height: 1.2;
+}
+
+/* Contacts list header: right-align + button now that duplicate Contacts title is removed */
+.lpt-contact-list-header {
+  justify-content: flex-end;
+}
+
+/* Weather screen: larger main content, tighter condition-to-temperature spacing; badge & Locks unchanged */
+.lpt-root {
+  --lpt-weather-icon-size: 96px;
+  --lpt-weather-condition-size: 1.25rem;
+  --lpt-weather-temperature-size: 2.75rem;
+  --lpt-weather-desc-size: 1rem;
+  --lpt-weather-hero-gap: 0px;
+}
+.lpt-weather-hero {
+  gap: var(--lpt-weather-hero-gap);
+}
+.lpt-weather .lpt-weather-condition {
+  min-height: auto;
+  padding: 6px 0 2px;
+  gap: 4px;
+}
+.lpt-weather .lpt-weather-temperature {
+  min-height: auto;
+  padding: 0 0 4px;
+  line-height: 1;
+}
+.lpt-weather .lpt-weather-description,
+.lpt-weather .lpt-weather-alert {
+  font-size: var(--lpt-weather-desc-size);
 }
 `;
 
@@ -10842,6 +10905,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-sidebar {
   --lpt-side-icon-btn-size: 44px;
   --lpt-side-icon-btn-pad: 0px;
+  --lpt-side-action-icon-pad: 12px;
 }
 .lpt-toolbar-button {
   box-sizing: border-box;
@@ -10874,7 +10938,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   height: var(--lpt-side-icon-btn-size);
   min-width: var(--lpt-side-icon-btn-size);
   min-height: var(--lpt-side-icon-btn-size);
-  padding: var(--lpt-side-icon-btn-pad);
+  padding: var(--lpt-side-action-icon-pad);
   display: inline-grid;
   place-items: center;
   overflow: hidden;

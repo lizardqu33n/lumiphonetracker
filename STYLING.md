@@ -1260,7 +1260,12 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | --- | --- | --- |
 | `--lpt-icon-btn-size` | `44px` | Minimum width and height of interactive icon-only buttons in the phone UI (bottom nav, action icons, locks, contact/call shortcuts, floating launcher). |
 | `--lpt-icon-btn-pad` | `6px` | Inner padding of interactive icon-only buttons in the phone UI (renders 32px glyphs inside the 44px tap target); child `<img>` fills the remaining box with `object-fit: contain` and `image-rendering: pixelated`. |
+| `--lpt-action-icon-pad` | `12px` | Inner padding of `+`, edit, `-`, and quick-action icon buttons in the phone UI (renders 20px glyphs inside the 44px tap target). |
 | `--lpt-lock-icon-pad` | `12px` | Inner padding of field lock and restore icon buttons (`.lpt-field-lock`, `.lpt-field-restore`), rendering a smaller 20px glyph inside the 44px tap target. |
+| `--lpt-side-action-icon-pad` | `12px` | Inner padding of `+` and `-` App Store buttons (`.lpt-store-button`) in the sidebar (renders 20px glyphs inside the 44px tap target). |
+| `--lpt-scene-time-size` | `var(--lpt-location-size)` | Font size of the Scene time value (`.lpt-scene-time .lpt-field-value`), matching the Scene location value size. |
+| `--lpt-weather-desc-size` | `1rem` | Font size of the Weather description and alert text (leaves `.lpt-weather-corner-badge` and `.lpt-weather-controls` unchanged). |
+| `--lpt-weather-hero-gap` | `0px` | Vertical gap between the Weather condition block and temperature display inside `.lpt-weather-hero`. |
 | `--lpt-side-icon-btn-size` | `44px` | Minimum width and height of interactive icon buttons in the sidebar (toolbar buttons, `?` help toggle, App Store add/remove buttons). |
 | `--lpt-side-icon-btn-pad` | `0px` | Inner padding of interactive icon buttons in the sidebar. |
 
