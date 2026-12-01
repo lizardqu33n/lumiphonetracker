@@ -1272,6 +1272,10 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `--lpt-theme-secondary` | `var(--lumiverse-secondary, ...)` | Secondary theme color following Lumiverse's active theme. |
 | `--lpt-scene-date-size` | `15px` | Font size of the Scene date value (`.lpt-scene-date .lpt-field-value`). |
 | `--lpt-tint-blend` | `24%` | Percentage of `--lpt-theme-fill` mixed into Home screen `--lpt-tint-*` app tiles so they harmonize with custom Lumiverse themes. |
+| `--lpt-action-btn-size` | `24px` | Width and height of inline/card icon action and lock buttons in the phone UI. |
+| `--lpt-action-btn-pad` | `2px` | Inner padding of inline/card icon action and lock buttons (at least 1px). |
+| `--lpt-nav-btn-size` | `36px` | Width and height of bottom navigation icon buttons (Back, Exit, Home). |
+| `--lpt-nav-btn-pad` | `4px` | Inner padding of bottom navigation icon buttons. |
 | `--lpt-side-icon-btn-size` | `44px` | Minimum width and height of interactive icon buttons in the sidebar (toolbar buttons, `?` help toggle, App Store add/remove buttons). |
 | `--lpt-side-icon-btn-pad` | `0px` | Inner padding of interactive icon buttons in the sidebar. |
 

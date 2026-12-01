@@ -4355,3 +4355,182 @@
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* Compact pass: small non-icon buttons, compact icon buttons (>= 1px pad), tight Stats & bottom-pinned Messages composer */
+.lpt-root {
+  --lpt-action-btn-size: 24px;
+  --lpt-action-btn-pad: 2px;
+  --lpt-nav-btn-size: 36px;
+  --lpt-nav-btn-pad: 4px;
+  --lpt-stats-step-size: 26px;
+  --lpt-text-btn-line-height: 1.15;
+  --lpt-text-btn-pad-y: 0.28em;
+  --lpt-text-btn-pad-x: 0.65em;
+}
+
+/* Bottom nav softkeys: sleek 36px box with 4px pad (28px icon) */
+.lpt-root .lpt-softkeys :is(.lpt-softkey-back, .lpt-close, .lpt-softkey-home) {
+  width: var(--lpt-nav-btn-size);
+  height: var(--lpt-nav-btn-size);
+  min-width: var(--lpt-nav-btn-size);
+  min-height: var(--lpt-nav-btn-size);
+  padding: var(--lpt-nav-btn-pad);
+}
+
+/* All inline/card action & lock icon buttons: compact 24px box with 2px pad (20px icon, zero 44px dead space) */
+.lpt-root .lpt-frame :is(
+  .lpt-image-action,
+  .lpt-icon-action,
+  .lpt-field-lock,
+  .lpt-field-restore,
+  .lpt-add,
+  .lpt-delete,
+  .lpt-edit,
+  .lpt-contact-edit,
+  .lpt-contact-field-remove,
+  .lpt-contact-link,
+  .lpt-call-quick-btn,
+  .lpt-merge-open,
+  .lpt-undo-button,
+  .lpt-calendar-complete
+):has(> img:only-child) {
+  width: var(--lpt-action-btn-size);
+  height: var(--lpt-action-btn-size);
+  min-width: var(--lpt-action-btn-size);
+  min-height: var(--lpt-action-btn-size);
+  max-width: var(--lpt-action-btn-size);
+  max-height: var(--lpt-action-btn-size);
+  padding: var(--lpt-action-btn-pad);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* All non-icon text buttons: small and consistent on desktop and touch */
+.lpt-root .lpt-frame :is(
+  .lpt-button,
+  .lpt-save,
+  .lpt-cancel,
+  .lpt-delete,
+  .lpt-add,
+  .lpt-undo button,
+  .lpt-open-texts,
+  .lpt-update-now,
+  .lpt-add-draft,
+  .lpt-cross-link
+):not(:has(> img:only-child)):not(.lpt-stats-step):not(.lpt-stats-val):not(.lpt-stats-move) {
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: var(--lpt-text-btn-line-height);
+  padding: var(--lpt-text-btn-pad-y) var(--lpt-text-btn-pad-x);
+}
+
+@media (pointer: coarse) {
+  .lpt-root .lpt-frame :is(
+    .lpt-button,
+    .lpt-save,
+    .lpt-cancel,
+    .lpt-delete,
+    .lpt-add,
+    .lpt-open-texts,
+    .lpt-add-draft
+  ):not(:has(> img:only-child)):not(.lpt-stats-step):not(.lpt-stats-val):not(.lpt-stats-move) {
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
+/* Stats: compact steppers, arrows, single-line rows, tight Sheet fields */
+.lpt-root .lpt-frame :is(.lpt-stats-step, .lpt-stats-val, .lpt-stats-move) {
+  min-width: var(--lpt-stats-step-size);
+  min-height: var(--lpt-stats-step-size);
+  height: var(--lpt-stats-step-size);
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 1;
+}
+.lpt-stats-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 4px 0;
+}
+.lpt-stats-label-wrap {
+  flex: 1 1 auto;
+}
+.lpt-stats-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+.lpt-stats-field-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-field-controls .lpt-send-ai-toggle {
+  margin-right: auto;
+  min-height: 26px;
+}
+.lpt-stats-char-actions {
+  margin-top: 4px;
+  justify-content: flex-end;
+}
+
+/* Contact Edit: compact field header and zero bloat around remove icons */
+.lpt-contact-field-head {
+  min-height: 24px;
+  gap: 4px;
+}
+.lpt-contact-field-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-contact-edit-field .lpt-send-ai-toggle {
+  min-height: 24px;
+}
+
+/* Messages composer: compact 1-2 line input pinned right to the bottom */
+.lpt-frame .lpt-content[data-thread="true"] {
+  padding-bottom: 0;
+}
+.lpt-thread .lpt-reply {
+  padding: 4px 0 2px;
+  gap: 4px;
+  align-items: center;
+}
+.lpt-thread .lpt-reply-label {
+  padding-top: 0;
+  gap: 0;
+}
+.lpt-thread .lpt-reply-input {
+  min-height: 30px;
+  max-height: 52px;
+  padding: 5px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 8px;
+}
+.lpt-thread .lpt-emoji-toggle {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  align-self: center;
+}
+.lpt-thread .lpt-add-draft {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  align-self: center;
+}
+.lpt-thread .lpt-reply-feedback {
+  margin: 0;
+  font-size: 11px;
+}

@@ -4305,6 +4305,7 @@ var aliases = { event: "calendar", event_done: "calendar", stat: "stats", call: 
 var fields = { roles: "roles", phys: "physical", mood: "mood", pos: "position", thoughts: "thoughts", age: "age", pronouns: "pronouns", species: "species", appearance: "appearance", birthday: "birthday", hometown: "hometown" };
 var allowed = ["loc", "time", "date", "season", "weather", "condition", ...WEATHER_DETAILS, "present", "c", "p", "people", "items", "rules", "plots", "done", "call", "bank", "tx", "event", "event_done", "stat"];
 function parseShorthand(body, validate) {
+  body = normalSpaces(body);
   if (body.length > 64000)
     return { patch: null, invalidFields: [], issues: [{ line: null, field: "block", reason: "block too large" }] };
   const patch = emptyPatch();
@@ -4359,9 +4360,18 @@ function parseShorthand(body, validate) {
           if (parts.length > 2)
             throw new Error("parts");
           data.location = wrap({ name: text2(parts[0], 100), wider: parts[1] === undefined ? [] : list(parts[1]) }, m);
-        } else if (key === "condition")
-          data.condition = wrap(m.value, m);
-        else {
+        } else if (key === "condition") {
+          if (parts.length === 2 && parts[0].trim().toLowerCase() !== "other") {
+            const cKey = parts[0].trim().toLowerCase().replaceAll(" ", "_");
+            if (Object.hasOwn(WEATHER_CONDITIONS, cKey)) {
+              data.condition = wrap(parts[0].trim(), m);
+              if (!groups.has("weather_description") && parts[1].trim())
+                data.weather_description = wrap(text2(parts[1], 160), m);
+            } else
+              data.condition = wrap(m.value, m);
+          } else
+            data.condition = wrap(m.value, m);
+        } else {
           if (parts.length > 1)
             throw new Error("parts");
           data[field] = wrap(key === "present" ? list(m.value) : text2(m.value), m);

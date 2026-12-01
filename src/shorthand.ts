@@ -1,7 +1,7 @@
 import {calendarLine} from "./calendar";
 import {parseStatLine} from "./stats";
 import { normalSpaces, stripInferredMarker } from "./shared";
-import { WEATHER_DETAILS } from "./weather-fields";
+import { WEATHER_CONDITIONS, WEATHER_DETAILS } from "./weather-fields";
 import { emptyPatch, normalize, type Patch, type Change, type Value } from "./model";
 import type { ParseIssue } from "./schema";
 
@@ -52,6 +52,7 @@ const fields:Record<string,string>={roles:"roles",phys:"physical",mood:"mood",po
 const allowed=["loc","time","date","season","weather","condition",...WEATHER_DETAILS,"present","c","p","people","items","rules","plots","done","call","bank","tx","event","event_done","stat"];
 
 export function parseShorthand(body:string,validate:(value:unknown)=>Patch):{patch:Patch|null;invalidFields:string[];issues:ParseIssue[]} {
+  body=normalSpaces(body);
   if(body.length>64000)return {patch:null,invalidFields:[],issues:[{line:null,field:"block",reason:"block too large"}]};
   const patch=emptyPatch();const issues:ParseIssue[]=[];const invalid=new Set<string>();
   const groups=new Map<string,{raw:string;key:string;line:number}[]>();
@@ -79,7 +80,15 @@ export function parseShorthand(body:string,validate:(value:unknown)=>Patch):{pat
         const m=marked(raw);if(m.inferred)throw new Error("inference");
         const parts=m.value.split(" | ");
         if(key==="loc") {if(parts.length>2)throw new Error("parts");data.location=wrap({name:text(parts[0],100),wider:parts[1]===undefined?[]:list(parts[1])},m);}
-        else if(key==="condition") data.condition=wrap(m.value,m);
+        else if(key==="condition") {
+          if(parts.length===2&&parts[0].trim().toLowerCase()!=="other"){
+            const cKey=parts[0].trim().toLowerCase().replaceAll(" ","_");
+            if(Object.hasOwn(WEATHER_CONDITIONS,cKey)){
+              data.condition=wrap(parts[0].trim(),m);
+              if(!groups.has("weather_description")&&parts[1].trim())data.weather_description=wrap(text(parts[1],160),m);
+            }else data.condition=wrap(m.value,m);
+          }else data.condition=wrap(m.value,m);
+        }
         else {if(parts.length>1)throw new Error("parts");data[field]=wrap(key==="present"?list(m.value):text(m.value),m);}
       } else if(key==="c") {
         const parts=raw.split(" | ");const c:Record<string,unknown>={name:text(parts.shift()!,100)};

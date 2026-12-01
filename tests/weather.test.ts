@@ -1,3 +1,4 @@
+import { parseExpandedReply } from "../src/schema";
 import { expect, test } from "bun:test";
 import { defaults, emptyDocument } from "../src/model";
 import { displayCondition, statedTemperature, temperatureParts, WEATHER_EXTRAS } from "../src/weather-fields";
@@ -65,4 +66,12 @@ test("macros and helper honor weather switches and use Scene season once",()=>{
  expect(formatMacro(next)).toContain("season: Autumn");expect(renderMacro("phone_weather",next)).not.toContain("Autumn");
  expect(renderMacro("phone_weather",next)).toContain("Gray clouds");next.settings.apps.Weather=false;
  expect(renderMacro("phone_weather",next)).toBe("");expect(formatMacro(next)).not.toContain("condition: sunny");
+});
+
+test("braille spaces and condition | detail lines normalize cleanly without dropping weather", () => {
+  const parsed = parseExpandedReply("<phone-state>\ntime:⠀6:23⠀PM\ncondition:⠀rain⠀|⠀cold⠀October⠀rain⠀against⠀the⠀kitchen⠀window\n</phone-state>");
+  expect(parsed.issues).toEqual([]);
+  expect(parsed.patch?.scene.time?.value).toBe("6:23 PM");
+  expect(parsed.patch?.weather?.value).toBe("rain");
+  expect(parsed.patch?.weatherDetails?.weather_description?.value).toBe("cold October rain against the kitchen window");
 });
