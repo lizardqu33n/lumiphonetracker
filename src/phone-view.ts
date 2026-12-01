@@ -83,7 +83,7 @@ function actionImage(name: keyof typeof ACTION_IMAGES): HTMLImageElement {
 function button(label: string, cls: string, fn: () => void): HTMLButtonElement {
   const action = label === "Back" ? "back" : label === "Edit" ? "edit" :
     ["Delete", "Remove"].includes(label) ? "remove" :
-    label !== "Add to draft" && /^(?:\+ )?Add\b/.test(label) ? "add" : undefined;
+    label !== "Add to draft" && !cls.includes("lpt-weather-") && /^(?:\+ )?Add\b/.test(label) ? "add" : undefined;
   const b = el("button", cls, action ? "" : label);
   if (action) {
     b.append(actionImage(action)); b.classList.add("lpt-image-action");

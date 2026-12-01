@@ -3519,7 +3519,7 @@
   margin-top: 8px;
   padding-top: 8px;
 }
-.lpt-contact-actions .lpt-button {
+.lpt-contact-actions .lpt-button:not(:has(> img:only-child)) {
   min-height: 28px !important;
   padding: 4px 10px !important;
   font-size: 12px !important;
@@ -3679,7 +3679,7 @@
   font-size: 12px;
   line-height: 1.25;
 }
-.lpt-root .lpt-undo-button {
+.lpt-root .lpt-undo-button:not(:has(> img:only-child)) {
   min-height: 24px !important;
   padding: 2px 10px !important;
   font-size: 11.5px !important;
@@ -3804,7 +3804,7 @@
 .lpt-contact-dynamic-fields { display: flex; flex-direction: column; gap: 8px; }
 .lpt-contact-field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
 .lpt-contact-field-title { font-family: var(--lpt-body-font); font-size: 12px; font-weight: 700; color: var(--lpt-muted); }
-.lpt-root .lpt-contact-field-remove { min-height: 24px !important; padding: 2px 8px !important; font-size: 11px !important; box-shadow: 1px 1px 0 var(--lpt-pixel-shadow) !important; }
+.lpt-root .lpt-contact-field-remove:not(:has(> img:only-child)) { min-height: 24px; padding: 2px 5px; font-size: 11px; box-shadow: 1px 1px 0 var(--lpt-pixel-shadow); }
 .lpt-add-field-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .lpt-add-field-menu { display: flex; flex-direction: column; width: 100%; max-height: 210px; overflow-y: auto; padding: 4px; border-radius: 6px; border: 1.5px solid var(--lpt-pixel-border-strong); background: var(--lpt-card-bg); box-shadow: 2px 2px 0 var(--lpt-pixel-shadow); }
 .lpt-add-field-menu[hidden] { display: none; }
@@ -4533,4 +4533,150 @@
 .lpt-thread .lpt-reply-feedback {
   margin: 0;
   font-size: 11px;
+}
+
+/* Global tight-spacing pass: keep padding and gaps <= 5px (preserving heart & lock clearance) */
+.lpt-root {
+  --lpt-space: 4px;
+  --lpt-contact-padding: 5px;
+  --lpt-contact-gap: 4px;
+  --lpt-weather-padding: 5px;
+  --lpt-weather-gap: 4px;
+  --lpt-weather-controls-gap: 4px;
+  --lpt-stats-gap: 4px;
+  --lpt-thread-gap: 4px;
+  --lpt-thread-row-padding: 5px;
+  --lpt-composer-padding: 4px;
+}
+.lpt-header {
+  padding: 4px 5px;
+}
+.lpt-content {
+  padding: 5px;
+}
+.lpt-frame .lpt-content[data-thread="true"] {
+  padding: 4px 5px 0;
+}
+.lpt-softkeys {
+  padding: 4px 5px;
+}
+.lpt-home {
+  gap: 5px 4px;
+  padding: 4px;
+}
+.lpt-card,
+.lpt-section,
+.lpt-contact-page,
+.lpt-form,
+.lpt-undo,
+.lpt-notice,
+.lpt-empty,
+.lpt-merge-confirm,
+.lpt-stats-form-tip {
+  padding: 5px;
+}
+.lpt-card-body,
+.lpt-place .lpt-card-body,
+.lpt-note .lpt-card-body {
+  padding: 5px;
+}
+.lpt-scene,
+.lpt-scene-when,
+.lpt-contact-dynamic-fields,
+.lpt-stats,
+.lpt-stats-chars,
+.lpt-stats-body,
+.lpt-calendar,
+.lpt-calendar-list,
+.lpt-form,
+.lpt-actions {
+  gap: 4px;
+}
+.lpt-scene {
+  padding-bottom: 4px;
+}
+.lpt-field-unit {
+  padding: 4px 5px;
+}
+.lpt-scene > .lpt-field-unit > .lpt-field:not(.lpt-location),
+.lpt-scene-when .lpt-field,
+.lpt-location {
+  padding: 4px 5px;
+}
+.lpt-contact-info-row,
+.lpt-stats-row,
+.lpt-stats-field-row {
+  padding: 3px 0;
+  gap: 4px;
+}
+.lpt-contact-actions {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.lpt-note-contact-extras {
+  margin-top: 4px;
+  padding-top: 4px;
+  gap: 3px;
+}
+.lpt-note-section > .lpt-section-header {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-right: 5px;
+}
+.lpt-note-section > .lpt-section-body {
+  padding: 3px 0 0;
+}
+.lpt-weather-chips {
+  gap: 4px;
+  margin-block: 4px;
+}
+.lpt-weather .lpt-weather-chip,
+.lpt-weather .lpt-weather-alert {
+  padding: 3px 5px;
+}
+.lpt-weather .lpt-weather-condition {
+  padding: 4px 0 2px;
+  gap: 3px;
+}
+.lpt-weather .lpt-weather-temperature {
+  padding: 0 0 2px;
+}
+.lpt-input,
+.lpt-textarea,
+.lpt-form input,
+.lpt-form select,
+.lpt-form textarea {
+  padding: 4px 5px;
+}
+.lpt-thread .lpt-text-list {
+  padding-block: 4px;
+}
+.lpt-thread .lpt-text-message {
+  padding: 4px 5px;
+}
+.lpt-thread .lpt-reply-input {
+  padding: 4px 5px;
+}
+.lpt-calendar-header,
+.lpt-stats-subhead {
+  gap: 4px;
+  margin-bottom: 3px;
+}
+.lpt-calendar-controls {
+  padding-top: 4px;
+}
+.lpt-weather .lpt-weather-description {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.3;
+  padding: 2px 4px;
+}
+.lpt-weather .lpt-weather-temperature.is-empty,
+.lpt-weather .lpt-weather-description.is-empty {
+  min-height: 22px;
+  padding: 2px 4px;
+  text-align: center;
 }
