@@ -1,7 +1,7 @@
 import {test,expect} from "bun:test";
 import {PORTRAIT_FIXTURES as APP_IMAGES} from "./portrait-fixtures";
 import {portraitBytes,rasterType,portraitSource,initialTone,PORTRAIT_CHAT_LIMIT,PORTRAIT_INPUT_LIMIT} from "../src/portraits";
-import {loadPortraitSources} from "../src/portrait-sources";
+import {loadPortraitSources,listLumiversePortraitOptions,readLumiversePortraitImage} from "../src/portrait-sources";
 import {emptyDocument} from "../src/model";
 import {PhoneStore,readDocument} from "../src/phone-store";
 import {formatMacro} from "../src/phone-macros";
@@ -69,4 +69,46 @@ test("optional avatar read failures remain a safe fallback and can be logged",as
  const api={permissions:{has:()=>true},chats:{get:async()=>({id:"shared",character_id:"card"})},characters:{get:async()=>{throw Error("PRIVATE character read");}},personas:{getActive:async()=>{throw Error("PRIVATE persona read");}}};
  expect(await loadPortraitSources(api as never,"shared","u","Player",(operation,error)=>failures.push({operation,error}))).toEqual({characters:[]});
  expect(failures.map(f=>f.operation)).toEqual(["portraits.character","portraits.persona"]);
+});
+
+test("listLumiversePortraitOptions lists character avatar, gallery images as fullname-galleryimagename, current persona, and other personas", async () => {
+  const png1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const api = {
+    permissions: { has: (p: string) => ["images", "characters", "personas"].includes(p) },
+    chats: { get: async () => ({ id: "c1", character_id: "char1" }) },
+    characters: {
+      get: async () => ({ id: "char1", name: "Conrad Thayer", image_id: "img-char" }),
+      getGallery: async () => [
+        { id: "g1", image_id: "img-gal-1", reference: "gallery://rainy-porch.png", caption: "Rainy Porch", sort_order: 0, created_at: 1, width: 1, height: 1, mime_type: "image/png" },
+        { id: "g2", image_id: "img-gal-2", reference: "gallery://lantern.png", caption: "", sort_order: 1, created_at: 2, width: 1, height: 1, mime_type: "image/png" },
+      ],
+    },
+    personas: {
+      getActive: async () => ({ id: "p1", name: "Natasha Pavlov", image_id: "img-p1" }),
+      list: async () => ({
+        data: [
+          { id: "p1", name: "Natasha Pavlov", image_id: "img-p1" },
+          { id: "p2", name: "Jules Harrow", image_id: "img-p2" },
+        ],
+        total: 2,
+      }),
+    },
+    images: {
+      readBinary: async (id: string) => {
+        if (id === "img-gal-1") return new Uint8Array(png1x1);
+        throw new Error("not found");
+      },
+    },
+  } as any;
+  const opts = await listLumiversePortraitOptions(api, "c1", "u1");
+  expect(opts.map(o => o.label)).toEqual([
+    "Conrad Thayer-avatar",
+    "Conrad Thayer-Rainy Porch",
+    "Conrad Thayer-lantern.png",
+    "Natasha Pavlov-current persona",
+    "Jules Harrow-persona",
+  ]);
+  const dataUrl = await readLumiversePortraitImage(api, "c1", "u1", "img-gal-1");
+  expect(dataUrl.startsWith("data:image/png;base64,")).toBe(true);
+  await expect(readLumiversePortraitImage(api, "c1", "u1", "unauthorized-id")).rejects.toThrow("not available");
 });

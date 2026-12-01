@@ -30,7 +30,6 @@ export function applyCalendar(doc:Document,updates:CalendarPatch[],at:Origin,pro
  const entries=doc.state.calendar??(doc.state.calendar=[]);
  for(const update of updates){const key=normalize(update.name),rejected=JSON.stringify([at.id,at.variant,"calendar",update]);if(tombstones.has(`calendar/${key}`)||doc.rejected.includes(rejected))continue;
   const old=entries.find(e=>normalize(e.name)===key);if(!old&&update.completed!==undefined)continue;
-  if(!old&&!normalize(prose).includes(key))continue;
   const waiting=[...reserved].filter(k=>!tombstones.has(`calendar/${k}`)&&!entries.some(e=>normalize(e.name)===k)).length;
   if(!old&&(entries.length>=CALENDAR_CAP||!reserved.has(key)&&entries.length+waiting>=CALENDAR_CAP)){const notice=`Calendar is full (${CALENDAR_CAP}/${CALENDAR_CAP}). Delete an event to make room.`;if(!doc.state.notices.includes(notice))doc.state.notices.push(notice);doc.rejected.push(rejected);continue;}
   const accepted:Partial<CalendarEvent>={};

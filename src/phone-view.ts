@@ -36,6 +36,8 @@ export interface ViewActions {
   markRead(chatId: string, key: string, observed: { id: string; receipt: string }[]): Promise<ReadState>;
   draft(chatId: string, to: string, text: string,group?:string): { manual: boolean; tag: string };
   portraits?():void;
+  portraitOptions?():Promise<Array<{id:string;label:string;kind:"character"|"gallery"|"persona"}>>;
+  pickPortrait?(imageId:string):Promise<string>;
   size(width: number, height: number, open: boolean): void;
 }
 export const DESCRIPTIONS: Record<App, string> = {
@@ -148,6 +150,7 @@ export class PhoneView {
   private selectedContact:string|null=null;
   private openStatChars = new Set<string>();
   private openStatFields = false;
+  private dismissedUndoRev: number | null = null;
   private statSeq = 0;
   private contactOrigin:App="Contacts";
   private selectedLocation:string|null=null;
@@ -295,8 +298,8 @@ export class PhoneView {
     this.content.replaceChildren(); this.error.textContent = ""; this.status.textContent = "";
     this.heading.textContent = this.app === "Home" ? "" : this.app;
     this.heading.hidden=this.app==="Home";
-    const sceneClock=this.doc?storyClock(this.doc):{time:"",date:""};const clock=[sceneClock.time,sceneClock.date].filter(Boolean);
-    renderEmojiText(this.storyStrip,clock.join(" \u00b7 "));this.storyStrip.hidden=!clock.length;
+    const sceneClock=this.doc?storyClock(this.doc):{time:"",date:""};
+    renderEmojiText(this.storyStrip,sceneClock.time);this.storyStrip.hidden=!sceneClock.time;
     const header=this.frame.querySelector<HTMLElement>(".lpt-header")!;
     header.hidden = this.app === "Home";
     this.trackSlot.replaceChildren();
@@ -312,7 +315,7 @@ export class PhoneView {
     const softBtn = (label: string, cls: string, fn: () => void) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     if (this.app === "Home") {
       setSoftkeys(null, null);
-      if(this.doc){const on=this.doc.trackingEnabled!==false;const fullLabel=on?"Turn off for this chat":"Turn on for this chat";const toggle=softBtn("","lpt-chat-toggle lpt-softkey-btn lpt-softkey-track",()=>{void this.change({trackingEnabled:!on});});toggle.dataset.on=String(on);const dot=el("span","lpt-track-dot");dot.setAttribute("aria-hidden","true");toggle.append(dot,el("span","lpt-track-label",on?"Tracking: On":"Tracking: Off"));toggle.setAttribute("aria-pressed",String(on));toggle.setAttribute("aria-label",fullLabel);toggle.title=fullLabel;this.trackSlot.append(toggle);if(!on){this.content.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."));this.refreshBadges();this.measure();return;}}
+      if(this.doc&&this.doc.trackingEnabled===false){const offCard=el("div","lpt-card lpt-chat-off-card");offCard.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."),button("Turn on for this chat","lpt-button lpt-chat-toggle",()=>{void this.change({trackingEnabled:true});}));this.content.append(offCard);this.refreshBadges();this.measure();return;}
       const home = el("div", "lpt-home");home.setAttribute("role","group");home.setAttribute("aria-label","Apps. Use number keys to open apps, or arrow keys and Enter.");
       for (const [index,app] of APPS.filter(a=>this.doc?.settings.apps[a]).entries()) {
         const b = button("", "lpt-app-button", () => this.navigate(app)); b.dataset.app = app;
@@ -359,7 +362,7 @@ export class PhoneView {
       this.content.append(notice);
     }
     this.frame.querySelector(".lpt-undo")?.remove();
-    if(this.doc?.undo&&this.doc.undo.revision===this.doc.revision){const undo=el("div","lpt-undo");undo.append(el("span","lpt-help",this.doc.undo.label),button("Undo","lpt-button lpt-undo-button",()=>{void this.change({undo:true});}));this.frame.insertBefore(undo,this.content);}
+    if(this.doc?.undo&&this.doc.undo.revision===this.doc.revision&&this.dismissedUndoRev!==this.doc.revision){const rev=this.doc.revision;const undo=el("div","lpt-undo");const dismiss=button("\u00d7","lpt-undo-dismiss",()=>{this.dismissedUndoRev=rev;undo.remove();});dismiss.setAttribute("aria-label","Dismiss undo");dismiss.title="Dismiss";undo.append(dismiss,el("span","lpt-help",this.doc.undo.label),button("Undo","lpt-button lpt-undo-button",()=>{void this.change({undo:true});}));this.frame.insertBefore(undo,this.content);}
     this.error.setAttribute("role", "alert"); this.status.setAttribute("aria-live", "polite"); this.content.append(this.error, this.status);
     this.refreshBadges();
     if (replyFocus) {
@@ -442,7 +445,7 @@ export class PhoneView {
         return { edit: { target, ...(contact ? { name: contact.name, value: { [key]: value } } : { field: key, value }) } };
       });
     };
-    const b: HTMLElement = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : ""}`, openEdit);
+    const b: HTMLElement = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : key === "date" ? " lpt-scene-date" : ""}`, openEdit);
     if (key === "present") {
       const editTrigger = el("button", "lpt-field-label lpt-present-edit", name);
       editTrigger.type = "button"; editTrigger.setAttribute("aria-label", `Edit ${name}`); editTrigger.title = `Edit ${name}`;
@@ -817,7 +820,65 @@ export class PhoneView {
         .catch(e=>{if(epoch===this.chatEpoch)this.setError(e instanceof Error?e.message:"Portrait could not be prepared.");})
         .finally(()=>{choose.disabled=false;file.value="";});
     });
-    controls.append(preview,choose,file,remove,notice);const act=form.querySelector(".lpt-actions");if(act)form.insertBefore(controls,act);else form.append(controls);
+    controls.append(preview,choose,file,remove);
+    if (this.actions.portraitOptions && this.actions.pickPortrait) {
+      const picker = el("select", "lpt-input lpt-portrait-picker");
+      picker.setAttribute("aria-label", "Link Lumiverse image");
+      const loadingOpt = el("option", "", "Loading Lumiverse images…");
+      loadingOpt.value = "";
+      picker.append(loadingOpt);
+      picker.disabled = true;
+      controls.append(picker);
+      void this.actions.portraitOptions().then(opts => {
+        if (epoch !== this.chatEpoch || !form.isConnected) return;
+        picker.replaceChildren();
+        const ph = el("option", "", opts.length ? "Link Lumiverse image…" : "No Lumiverse images available");
+        ph.value = "";
+        picker.append(ph);
+        for (const opt of opts) {
+          const o = el("option", "", opt.label);
+          o.value = opt.id;
+          picker.append(o);
+        }
+        picker.disabled = !opts.length;
+      }).catch(() => {
+        if (epoch !== this.chatEpoch || !form.isConnected) return;
+        picker.replaceChildren();
+        const ph = el("option", "", "Lumiverse images unavailable");
+        ph.value = "";
+        picker.append(ph);
+        picker.disabled = true;
+      });
+      picker.addEventListener("change", () => {
+        const imageId = picker.value;
+        if (!imageId || !this.actions.pickPortrait) return;
+        picker.disabled = true;
+        choose.disabled = true;
+        notice.textContent = "Loading Lumiverse image…";
+        void this.actions.pickPortrait(imageId).then(async rawData => {
+          const bytes = portraitBytes(rawData, PORTRAIT_INPUT_LIMIT);
+          const mime = rawData.slice(5, rawData.indexOf(";"));
+          const prepared = await preparePortrait(new Blob([bytes], { type: mime }));
+          if (epoch !== this.chatEpoch || !form.isConnected) return;
+          pendingPortrait = prepared;
+          refreshPreview();
+          remove.disabled = false;
+          notice.textContent = "Linked image ready. Save to apply.";
+        }).catch(e => {
+          if (epoch === this.chatEpoch) {
+            notice.textContent = "";
+            this.setError(e instanceof Error ? e.message : "Could not load that Lumiverse image.");
+          }
+        }).finally(() => {
+          if (epoch === this.chatEpoch && form.isConnected) {
+            picker.disabled = false;
+            choose.disabled = false;
+            picker.value = "";
+          }
+        });
+      });
+    }
+    controls.append(notice);const act=form.querySelector(".lpt-actions");if(act)form.insertBefore(controls,act);else form.append(controls);
   }
   private locations(): void {
     const section = el("section", "lpt-locations"); this.content.append(section);
@@ -996,7 +1057,11 @@ export class PhoneView {
       el("span", "lpt-counter", `${stats.characters.length}/${STATS_MAX_CHARACTERS}`)
     );
     if (stats.characters.length < STATS_MAX_CHARACTERS) {
-      charHead.append(button("+ Track character", "lpt-add lpt-stats-track-btn", () => this.statTrackForm(section)));
+      const trackBtn = button("", "lpt-add lpt-stats-track-btn lpt-icon-action", () => this.statTrackForm(section));
+      trackBtn.setAttribute("aria-label", "Track character");
+      trackBtn.title = "Track character";
+      trackBtn.append(actionImage("add"));
+      charHead.append(trackBtn);
     }
     charSection.append(charHead);
     if (stats.characters.length >= STATS_MAX_CHARACTERS) {
@@ -1004,7 +1069,7 @@ export class PhoneView {
     }
 
     if (!stats.characters.length) {
-      this.empty("No characters tracked yet. Use Track character to pick up to 4 existing contacts.", charSection);
+      this.empty("No characters tracked yet. Tap + to pick up to 4 existing contacts.", charSection);
     } else {
       for (let ci = 0; ci < stats.characters.length; ci++) {
         const ch = stats.characters[ci];
@@ -1098,7 +1163,7 @@ export class PhoneView {
     const fSummary = el("summary", "lpt-summary lpt-section-header");
     fSummary.append(
       el("span", "lpt-section-title", "Sheet fields"),
-      el("span", "lpt-counter", `${activeFields.length}/${STATS_MAX_FIELDS} · ${sentCount}/${STATS_MAX_SENT_FIELDS} AI`)
+      (() => { const c = el("span", "lpt-counter", `${activeFields.length}/${STATS_MAX_FIELDS} · ${sentCount}/${STATS_MAX_SENT_FIELDS} AI`); c.title = `${activeFields.length} of ${STATS_MAX_FIELDS} stats created · ${sentCount} of ${STATS_MAX_SENT_FIELDS} sent to the AI`; return c; })()
     );
     const fBody = el("div", "lpt-section-body lpt-stats-fields-body");
     for (let i = 0; i < activeFields.length; i++) {
@@ -1185,12 +1250,12 @@ export class PhoneView {
   }
   private statFieldForm(parent: HTMLElement, existing?: StatField): void {
     const fields: FormField[] = [
-      { key: "label", label: `Field label (max ${STATS_MAX_LABEL_LENGTH} chars)`, value: existing?.label ?? "", max: STATS_MAX_LABEL_LENGTH, required: true },
-      ...(!existing ? [{ key: "kind", label: "Kind", value: "number", options: [["number", "Number"], ["text", "Text (user only)"]] as [[string, string], ...Array<[string, string]>], required: true }] : []),
+      { key: "label", label: `Stat name (up to ${STATS_MAX_LABEL_LENGTH} letters)`, value: existing?.label ?? "", max: STATS_MAX_LABEL_LENGTH, required: true },
+      ...(!existing ? [{ key: "kind", label: "Type", value: "number", options: [["number", "Number (AI can change)"], ["text", "Text (only you edit)"]] as [[string, string], ...Array<[string, string]>], required: true }] : []),
       ...(!existing || existing.kind === "number" ? [
-        { key: "min", label: "Min", value: String(existing?.min ?? STATS_DEFAULT_MIN), max: 8, required: true },
-        { key: "max", label: "Max", value: String(existing?.max ?? STATS_DEFAULT_MAX), max: 8, required: true },
-        { key: "start", label: "Start value", value: String(existing?.start ?? STATS_DEFAULT_START), max: 8, required: true },
+        { key: "min", label: "Lowest number", value: String(existing?.min ?? STATS_DEFAULT_MIN), max: 8, required: true },
+        { key: "max", label: "Highest number", value: String(existing?.max ?? STATS_DEFAULT_MAX), max: 8, required: true },
+        { key: "start", label: "Starting number", value: String(existing?.start ?? STATS_DEFAULT_START), max: 8, required: true },
       ] : []),
     ];
     this.form(parent, fields, values => {
@@ -1221,12 +1286,32 @@ export class PhoneView {
       }
       return { edit: { target: "stat", value: { op: "add_field", id, label, kind } } };
     });
+    const formEl = parent.querySelector<HTMLFormElement>("form.lpt-form");
+    if (formEl) {
+      const top = el("div", "lpt-stats-form-head");
+      top.append(el("span", "lpt-section-title", existing ? "Edit stat" : "New stat"));
+      const tip = el("p", "lpt-help lpt-stats-form-tip", "Numbers can go up or down as the story plays out, staying between Lowest and Highest. Newly tracked characters begin at Starting number. Text stats are short notes only you edit.");
+      tip.hidden = true;
+      const helpBtn = button("?", "lpt-button lpt-stats-form-help", () => {
+        tip.hidden = !tip.hidden;
+        helpBtn.setAttribute("aria-expanded", String(!tip.hidden));
+      });
+      helpBtn.setAttribute("aria-label", "Explain stat fields");
+      helpBtn.setAttribute("aria-expanded", "false");
+      helpBtn.title = "What do these mean?";
+      top.append(helpBtn);
+      formEl.prepend(top, tip);
+    }
     if (!existing) {
       const kindSel = parent.querySelector<HTMLSelectElement>('select[name="kind"]');
-      const numInputs = ["min", "max", "start"].map(k => parent.querySelector<HTMLInputElement>(`input[name="${k}"]`)?.closest("label")).filter(Boolean) as HTMLElement[];
+      const numFields = ["min", "max", "start"].map(k => parent.querySelector<HTMLInputElement>(`input[name="${k}"]`)).filter(Boolean) as HTMLInputElement[];
       const toggleNums = () => {
         const isNum = !kindSel || kindSel.value === "number";
-        for (const el of numInputs) el.hidden = !isNum;
+        for (const inp of numFields) {
+          inp.required = isNum;
+          const lbl = inp.closest("label");
+          if (lbl) lbl.hidden = !isNum;
+        }
       };
       kindSel?.addEventListener("change", toggleNums);
       toggleNums();
@@ -1237,7 +1322,7 @@ export class PhoneView {
     if(!this.enabled("calendar")){this.empty("Calendar tracking is off. Turn it on in the sidebar's Phone tab.",section);return;}
     const clock=storyClock(doc),clockText=[clock.date,clock.time].filter(Boolean).join(" · ");
     section.append(el("p","lpt-calendar-clock lpt-help",clockText?`Story time: ${clockText}`:!doc.settings.apps.Scene||!doc.settings.enabled["scene.date"]&&!doc.settings.enabled["scene.time"]?"Scene date/time tracking is off.":"Story date and time are not established."));
-    const header=el("div","lpt-calendar-header"),entries=doc.state.calendar??[];header.append(el("h2","lpt-section-title","Events and alarms"),el("span","lpt-counter",`${entries.length}/${CALENDAR_CAP}`),button("Add event","lpt-add lpt-calendar-add",()=>this.calendarForm(section)));section.append(header);
+    const header=el("div","lpt-calendar-header"),entries=doc.state.calendar??[];header.append(el("h2","lpt-section-title","Events and alarms"),el("span","lpt-counter",`${entries.length}/${CALENDAR_CAP}`),(()=>{const b=button("","lpt-add lpt-calendar-add lpt-icon-action",()=>this.calendarForm(section));b.setAttribute("aria-label","Add event");b.title="Add event";b.append(actionImage("add"));return b;})());section.append(header);
     if(!entries.length)this.empty("No events stated yet. Established plans and alarms appear here, or add one yourself.",section);
     const list=el("div","lpt-calendar-list");for(const event of [...entries].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.at.index-a.at.index)){
       const status=alarmStatus(event,clock),card=el("article",`lpt-card lpt-calendar-item${event.completed?" is-completed":""}${event.alarm?" is-alarm":""}${status==="Due in story"?" is-due":""}`);

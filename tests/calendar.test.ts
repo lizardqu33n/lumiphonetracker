@@ -41,3 +41,10 @@ test("removed or regenerated sources free their Calendar capacity for new events
  const d=await f.store.sync("u","a");expect(d.state.calendar).toHaveLength(30);expect(d.state.calendar.some(e=>e.name==="Replacement")).toBe(true);expect(d.state.calendar.some(e=>e.name==="Event 0")).toBe(false);
  }
 });
+
+test("natural AI event titles stick even when the exact title is not a verbatim substring of prose", async () => {
+  const f = fixture();
+  f.histories.get("a")!.push(row(2, 'He promised to meet her tomorrow at 8 for dinner. ' + block('event: Dinner with Graham | date=Tomorrow | time=8 PM')));
+  const d = await f.store.sync("u", "a");
+  expect(d.state.calendar.some(e => e.name === "Dinner with Graham" && e.time === "8 PM")).toBe(true);
+});

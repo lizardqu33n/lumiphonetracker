@@ -17,6 +17,7 @@ export interface SidebarActions {
     setup?:SetupRequest;
     personal?(change?:unknown,revision?:number):Promise<PersonalReply>;
     update(settings: unknown, revision: number): Promise<Document>;
+    toggleTracking?(on: boolean, revision: number): Promise<Document>;
     connections(): Promise<ConnectionsInfo>;
     css(change:{css?:string;sidebarCss?:string}): Promise<Preferences>;
     applyCSS(change:{css?:string;sidebarCss?:string}): void;
@@ -107,6 +108,26 @@ export class Sidebar {
             this.status.textContent = text;
         }
     } }
+    private async saveTracking(on: boolean): Promise<void> {
+        if (!this.doc || this.saving || !this.actions.toggleTracking) return;
+        const epoch = this.epoch, revision = this.doc.revision;
+        this.saving = true; this.render();
+        try {
+            const doc = await this.actions.toggleTracking(on, revision);
+            if (epoch !== this.epoch) return;
+            this.doc = doc;
+            this.status.textContent = on ? "Tracking turned on for this chat." : "Tracking turned off for this chat.";
+        } catch {
+            if (epoch === this.epoch) this.status.textContent = "Could not update tracking. Try again.";
+        } finally {
+            if (epoch === this.epoch) {
+                const text = this.status.textContent;
+                this.saving = false;
+                this.render();
+                this.status.textContent = text;
+            }
+        }
+    }
     private helpButton(label: string, text: string, box: HTMLElement): HTMLButtonElement {
         const btn = node("button", "lpt-help-btn", "?");
         btn.type = "button";
@@ -182,7 +203,29 @@ export class Sidebar {
         const origin=this.epoch;
         this.root.replaceChildren();
         this.root.append(node("p", "lpt-side-chat", this.doc ? `Settings for this chat: ${this.name || "Unnamed chat"}` : "Open a chat to change tracker settings"));
-        if(this.doc?.trackingEnabled===false){this.root.append(node("p","lpt-side-help","Tracking is off. Open the phone and choose Turn on for this chat."));this.appearance();return;}
+        if (this.doc && this.actions.toggleTracking) {
+            const trackWrap = node("div", "lpt-side-track-row");
+            const on = this.doc.trackingEnabled !== false;
+            const row = node("label", "lpt-side-setting lpt-safety-setting");
+            row.dataset.setting = "trackingEnabled";
+            const input = node("input", "lpt-side-checkbox");
+            input.type = "checkbox"; input.setAttribute("role", "switch");
+            input.checked = on; input.setAttribute("aria-checked", String(on));
+            input.disabled = this.saving;
+            input.setAttribute("aria-label", "Track this chat");
+            input.addEventListener("change", () => {
+                input.setAttribute("aria-checked", String(input.checked));
+                if (origin === this.epoch && row.isConnected) void this.saveTracking(input.checked);
+            });
+            const lbl = node("span", "lpt-side-label");
+            lbl.append(node("span", "lpt-side-title", on ? "Tracking: On" : "Tracking: Off"));
+            const helpBox = node("p", "lpt-help-popover");
+            const helpBtn = this.helpButton("Track this chat", "Turn tracking on or off for this chat. Turning it off keeps all saved data.", helpBox);
+            row.append(input, lbl, helpBtn, helpBox);
+            trackWrap.append(row);
+            this.root.append(trackWrap);
+        }
+        if(this.doc?.trackingEnabled===false){this.root.append(node("p","lpt-side-help","Tracking is off for this chat. Saved data is kept."));this.appearance();return;}
         const apps = this.section("apps", "App Store", "This chat", "Choose which apps appear on the phone. Removing an app only hides it—your saved data comes back when you add it again.");
         const grid=node("div","lpt-store-grid");apps.append(grid);
         for (const app of ALL_APPS) {

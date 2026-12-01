@@ -1952,6 +1952,7 @@ class PhoneView {
   selectedContact = null;
   openStatChars = new Set;
   openStatFields = false;
+  dismissedUndoRev = null;
   statSeq = 0;
   contactOrigin = "Contacts";
   selectedLocation = null;
@@ -2333,9 +2334,8 @@ class PhoneView {
     this.heading.textContent = this.app === "Home" ? "" : this.app;
     this.heading.hidden = this.app === "Home";
     const sceneClock = this.doc ? storyClock(this.doc) : { time: "", date: "" };
-    const clock = [sceneClock.time, sceneClock.date].filter(Boolean);
-    renderEmojiText(this.storyStrip, clock.join(" · "));
-    this.storyStrip.hidden = !clock.length;
+    renderEmojiText(this.storyStrip, sceneClock.time);
+    this.storyStrip.hidden = !sceneClock.time;
     const header = this.frame.querySelector(".lpt-header");
     header.hidden = this.app === "Home";
     this.trackSlot.replaceChildren();
@@ -2361,26 +2361,15 @@ class PhoneView {
     };
     if (this.app === "Home") {
       setSoftkeys(null, null);
-      if (this.doc) {
-        const on = this.doc.trackingEnabled !== false;
-        const fullLabel = on ? "Turn off for this chat" : "Turn on for this chat";
-        const toggle = softBtn("", "lpt-chat-toggle lpt-softkey-btn lpt-softkey-track", () => {
-          this.change({ trackingEnabled: !on });
-        });
-        toggle.dataset.on = String(on);
-        const dot = el("span", "lpt-track-dot");
-        dot.setAttribute("aria-hidden", "true");
-        toggle.append(dot, el("span", "lpt-track-label", on ? "Tracking: On" : "Tracking: Off"));
-        toggle.setAttribute("aria-pressed", String(on));
-        toggle.setAttribute("aria-label", fullLabel);
-        toggle.title = fullLabel;
-        this.trackSlot.append(toggle);
-        if (!on) {
-          this.content.append(el("p", "lpt-chat-off lpt-help", "Tracking is off for this chat. Saved data is kept."));
-          this.refreshBadges();
-          this.measure();
-          return;
-        }
+      if (this.doc && this.doc.trackingEnabled === false) {
+        const offCard = el("div", "lpt-card lpt-chat-off-card");
+        offCard.append(el("p", "lpt-chat-off lpt-help", "Tracking is off for this chat. Saved data is kept."), button("Turn on for this chat", "lpt-button lpt-chat-toggle", () => {
+          this.change({ trackingEnabled: true });
+        }));
+        this.content.append(offCard);
+        this.refreshBadges();
+        this.measure();
+        return;
       }
       const home = el("div", "lpt-home");
       home.setAttribute("role", "group");
@@ -2502,9 +2491,16 @@ class PhoneView {
         this.content.append(notice);
       }
     this.frame.querySelector(".lpt-undo")?.remove();
-    if (this.doc?.undo && this.doc.undo.revision === this.doc.revision) {
+    if (this.doc?.undo && this.doc.undo.revision === this.doc.revision && this.dismissedUndoRev !== this.doc.revision) {
+      const rev = this.doc.revision;
       const undo = el("div", "lpt-undo");
-      undo.append(el("span", "lpt-help", this.doc.undo.label), button("Undo", "lpt-button lpt-undo-button", () => {
+      const dismiss = button("×", "lpt-undo-dismiss", () => {
+        this.dismissedUndoRev = rev;
+        undo.remove();
+      });
+      dismiss.setAttribute("aria-label", "Dismiss undo");
+      dismiss.title = "Dismiss";
+      undo.append(dismiss, el("span", "lpt-help", this.doc.undo.label), button("Undo", "lpt-button lpt-undo-button", () => {
         this.change({ undo: true });
       }));
       this.frame.insertBefore(undo, this.content);
@@ -2674,7 +2670,7 @@ class PhoneView {
         return { edit: { target, ...contact ? { name: contact.name, value: { [key]: value } } : { field: key, value } } };
       });
     };
-    const b = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : ""}`, openEdit);
+    const b = key === "present" ? el("div", "lpt-field lpt-present-field") : button("", `lpt-field${key === "location" ? " lpt-location" : key === "time" ? " lpt-scene-time" : key === "date" ? " lpt-scene-date" : ""}`, openEdit);
     if (key === "present") {
       const editTrigger = el("button", "lpt-field-label lpt-present-edit", name);
       editTrigger.type = "button";
@@ -3585,7 +3581,69 @@ class PhoneView {
         file.value = "";
       });
     });
-    controls.append(preview, choose, file, remove, notice);
+    controls.append(preview, choose, file, remove);
+    if (this.actions.portraitOptions && this.actions.pickPortrait) {
+      const picker = el("select", "lpt-input lpt-portrait-picker");
+      picker.setAttribute("aria-label", "Link Lumiverse image");
+      const loadingOpt = el("option", "", "Loading Lumiverse images…");
+      loadingOpt.value = "";
+      picker.append(loadingOpt);
+      picker.disabled = true;
+      controls.append(picker);
+      this.actions.portraitOptions().then((opts) => {
+        if (epoch !== this.chatEpoch || !form.isConnected)
+          return;
+        picker.replaceChildren();
+        const ph = el("option", "", opts.length ? "Link Lumiverse image…" : "No Lumiverse images available");
+        ph.value = "";
+        picker.append(ph);
+        for (const opt of opts) {
+          const o = el("option", "", opt.label);
+          o.value = opt.id;
+          picker.append(o);
+        }
+        picker.disabled = !opts.length;
+      }).catch(() => {
+        if (epoch !== this.chatEpoch || !form.isConnected)
+          return;
+        picker.replaceChildren();
+        const ph = el("option", "", "Lumiverse images unavailable");
+        ph.value = "";
+        picker.append(ph);
+        picker.disabled = true;
+      });
+      picker.addEventListener("change", () => {
+        const imageId = picker.value;
+        if (!imageId || !this.actions.pickPortrait)
+          return;
+        picker.disabled = true;
+        choose.disabled = true;
+        notice.textContent = "Loading Lumiverse image…";
+        this.actions.pickPortrait(imageId).then(async (rawData) => {
+          const bytes = portraitBytes(rawData, PORTRAIT_INPUT_LIMIT);
+          const mime = rawData.slice(5, rawData.indexOf(";"));
+          const prepared = await preparePortrait(new Blob([bytes], { type: mime }));
+          if (epoch !== this.chatEpoch || !form.isConnected)
+            return;
+          pendingPortrait = prepared;
+          refreshPreview();
+          remove.disabled = false;
+          notice.textContent = "Linked image ready. Save to apply.";
+        }).catch((e) => {
+          if (epoch === this.chatEpoch) {
+            notice.textContent = "";
+            this.setError(e instanceof Error ? e.message : "Could not load that Lumiverse image.");
+          }
+        }).finally(() => {
+          if (epoch === this.chatEpoch && form.isConnected) {
+            picker.disabled = false;
+            choose.disabled = false;
+            picker.value = "";
+          }
+        });
+      });
+    }
+    controls.append(notice);
     const act = form.querySelector(".lpt-actions");
     if (act)
       form.insertBefore(controls, act);
@@ -3840,14 +3898,18 @@ class PhoneView {
     const charHead = el("div", "lpt-stats-subhead");
     charHead.append(el("span", "lpt-section-title", "Characters"), el("span", "lpt-counter", `${stats.characters.length}/${STATS_MAX_CHARACTERS}`));
     if (stats.characters.length < STATS_MAX_CHARACTERS) {
-      charHead.append(button("+ Track character", "lpt-add lpt-stats-track-btn", () => this.statTrackForm(section)));
+      const trackBtn = button("", "lpt-add lpt-stats-track-btn lpt-icon-action", () => this.statTrackForm(section));
+      trackBtn.setAttribute("aria-label", "Track character");
+      trackBtn.title = "Track character";
+      trackBtn.append(actionImage("add"));
+      charHead.append(trackBtn);
     }
     charSection.append(charHead);
     if (stats.characters.length >= STATS_MAX_CHARACTERS) {
       charSection.append(el("p", "lpt-help lpt-stats-limit", `Limit reached (${STATS_MAX_CHARACTERS}/${STATS_MAX_CHARACTERS}). Stop tracking a character to add another.`));
     }
     if (!stats.characters.length) {
-      this.empty("No characters tracked yet. Use Track character to pick up to 4 existing contacts.", charSection);
+      this.empty("No characters tracked yet. Tap + to pick up to 4 existing contacts.", charSection);
     } else {
       for (let ci = 0;ci < stats.characters.length; ci++) {
         const ch = stats.characters[ci];
@@ -3943,7 +4005,11 @@ class PhoneView {
         this.openStatFields = fieldsDetails.open;
     });
     const fSummary = el("summary", "lpt-summary lpt-section-header");
-    fSummary.append(el("span", "lpt-section-title", "Sheet fields"), el("span", "lpt-counter", `${activeFields.length}/${STATS_MAX_FIELDS} · ${sentCount}/${STATS_MAX_SENT_FIELDS} AI`));
+    fSummary.append(el("span", "lpt-section-title", "Sheet fields"), (() => {
+      const c = el("span", "lpt-counter", `${activeFields.length}/${STATS_MAX_FIELDS} · ${sentCount}/${STATS_MAX_SENT_FIELDS} AI`);
+      c.title = `${activeFields.length} of ${STATS_MAX_FIELDS} stats created · ${sentCount} of ${STATS_MAX_SENT_FIELDS} sent to the AI`;
+      return c;
+    })());
     const fBody = el("div", "lpt-section-body lpt-stats-fields-body");
     for (let i = 0;i < activeFields.length; i++) {
       const f = activeFields[i];
@@ -4026,12 +4092,12 @@ class PhoneView {
   }
   statFieldForm(parent, existing) {
     const fields = [
-      { key: "label", label: `Field label (max ${STATS_MAX_LABEL_LENGTH} chars)`, value: existing?.label ?? "", max: STATS_MAX_LABEL_LENGTH, required: true },
-      ...!existing ? [{ key: "kind", label: "Kind", value: "number", options: [["number", "Number"], ["text", "Text (user only)"]], required: true }] : [],
+      { key: "label", label: `Stat name (up to ${STATS_MAX_LABEL_LENGTH} letters)`, value: existing?.label ?? "", max: STATS_MAX_LABEL_LENGTH, required: true },
+      ...!existing ? [{ key: "kind", label: "Type", value: "number", options: [["number", "Number (AI can change)"], ["text", "Text (only you edit)"]], required: true }] : [],
       ...!existing || existing.kind === "number" ? [
-        { key: "min", label: "Min", value: String(existing?.min ?? STATS_DEFAULT_MIN), max: 8, required: true },
-        { key: "max", label: "Max", value: String(existing?.max ?? STATS_DEFAULT_MAX), max: 8, required: true },
-        { key: "start", label: "Start value", value: String(existing?.start ?? STATS_DEFAULT_START), max: 8, required: true }
+        { key: "min", label: "Lowest number", value: String(existing?.min ?? STATS_DEFAULT_MIN), max: 8, required: true },
+        { key: "max", label: "Highest number", value: String(existing?.max ?? STATS_DEFAULT_MAX), max: 8, required: true },
+        { key: "start", label: "Starting number", value: String(existing?.start ?? STATS_DEFAULT_START), max: 8, required: true }
       ] : []
     ];
     this.form(parent, fields, (values) => {
@@ -4063,13 +4129,33 @@ class PhoneView {
       }
       return { edit: { target: "stat", value: { op: "add_field", id, label, kind } } };
     });
+    const formEl = parent.querySelector("form.lpt-form");
+    if (formEl) {
+      const top = el("div", "lpt-stats-form-head");
+      top.append(el("span", "lpt-section-title", existing ? "Edit stat" : "New stat"));
+      const tip = el("p", "lpt-help lpt-stats-form-tip", "Numbers can go up or down as the story plays out, staying between Lowest and Highest. Newly tracked characters begin at Starting number. Text stats are short notes only you edit.");
+      tip.hidden = true;
+      const helpBtn = button("?", "lpt-button lpt-stats-form-help", () => {
+        tip.hidden = !tip.hidden;
+        helpBtn.setAttribute("aria-expanded", String(!tip.hidden));
+      });
+      helpBtn.setAttribute("aria-label", "Explain stat fields");
+      helpBtn.setAttribute("aria-expanded", "false");
+      helpBtn.title = "What do these mean?";
+      top.append(helpBtn);
+      formEl.prepend(top, tip);
+    }
     if (!existing) {
       const kindSel = parent.querySelector('select[name="kind"]');
-      const numInputs = ["min", "max", "start"].map((k) => parent.querySelector(`input[name="${k}"]`)?.closest("label")).filter(Boolean);
+      const numFields = ["min", "max", "start"].map((k) => parent.querySelector(`input[name="${k}"]`)).filter(Boolean);
       const toggleNums = () => {
         const isNum = !kindSel || kindSel.value === "number";
-        for (const el2 of numInputs)
-          el2.hidden = !isNum;
+        for (const inp of numFields) {
+          inp.required = isNum;
+          const lbl = inp.closest("label");
+          if (lbl)
+            lbl.hidden = !isNum;
+        }
       };
       kindSel?.addEventListener("change", toggleNums);
       toggleNums();
@@ -4085,7 +4171,13 @@ class PhoneView {
     const clock = storyClock(doc), clockText = [clock.date, clock.time].filter(Boolean).join(" · ");
     section.append(el("p", "lpt-calendar-clock lpt-help", clockText ? `Story time: ${clockText}` : !doc.settings.apps.Scene || !doc.settings.enabled["scene.date"] && !doc.settings.enabled["scene.time"] ? "Scene date/time tracking is off." : "Story date and time are not established."));
     const header = el("div", "lpt-calendar-header"), entries = doc.state.calendar ?? [];
-    header.append(el("h2", "lpt-section-title", "Events and alarms"), el("span", "lpt-counter", `${entries.length}/${CALENDAR_CAP}`), button("Add event", "lpt-add lpt-calendar-add", () => this.calendarForm(section)));
+    header.append(el("h2", "lpt-section-title", "Events and alarms"), el("span", "lpt-counter", `${entries.length}/${CALENDAR_CAP}`), (() => {
+      const b = button("", "lpt-add lpt-calendar-add lpt-icon-action", () => this.calendarForm(section));
+      b.setAttribute("aria-label", "Add event");
+      b.title = "Add event";
+      b.append(actionImage("add"));
+      return b;
+    })());
     section.append(header);
     if (!entries.length)
       this.empty("No events stated yet. Established plans and alarms appear here, or add one yourself.", section);
@@ -4627,10 +4719,11 @@ var styles_default = `/* =======================================================
 
 .lpt-root {
   /* ---- PALETTE (follows Lumiverse theme / character-aware accent with Y2K fallbacks) ---- */
-  --lpt-theme-accent: var(--lumiverse-accent, #d2aef6);
-  --lpt-theme-accent-fg: var(--lumiverse-accent-fg, #17131e);
-  --lpt-theme-fill: var(--lumiverse-fill, #1f0f2e);
-  --lpt-theme-subtle: var(--lumiverse-fill-subtle, #2e1743);
+  --lpt-theme-accent: var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6));
+  --lpt-theme-accent-fg: var(--lumiverse-primary-contrast, var(--lumiverse-accent-fg, #17131e));
+  --lpt-theme-secondary: var(--lumiverse-secondary, var(--lumiverse-primary-muted, #cdb4ee));
+  --lpt-theme-fill: var(--lumiverse-bg, var(--lumiverse-fill, #1f0f2e));
+  --lpt-theme-subtle: var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #2e1743)));
   --lpt-outline: color-mix(in srgb, var(--lpt-theme-fill) 72%, #000000 28%);
   --lpt-lilac-1: color-mix(in srgb, var(--lpt-theme-accent) 68%, #ffffff 32%);
   --lpt-lilac-2: var(--lpt-theme-accent);
@@ -7772,8 +7865,8 @@ var styles_default = `/* =======================================================
 
 @supports(color:rgb(from red r g b / 1)) {
   .lpt-root {
-    --lpt-theme-fill: rgb(from var(--lumiverse-fill, #1f0f2e) r g b / 1);
-    --lpt-theme-subtle: rgb(from var(--lumiverse-fill-subtle, #2e1743) r g b / 1);
+    --lpt-theme-fill: rgb(from var(--lumiverse-bg, var(--lumiverse-fill, #1f0f2e)) r g b / 1);
+    --lpt-theme-subtle: rgb(from var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #2e1743))) r g b / 1);
   }
 }
 
@@ -8721,6 +8814,141 @@ var styles_default = `/* =======================================================
 .lpt-weather .lpt-weather-alert {
   font-size: var(--lpt-weather-desc-size);
 }
+
+/* Stats summary heart clearance & form help header */
+.lpt-stats-fields-section > .lpt-summary,
+.lpt-stats-char > .lpt-summary {
+  position: relative;
+  padding-left: calc(var(--lpt-heart-size, 24px) + 16px);
+}
+.lpt-stats-fields-section > .lpt-summary::before,
+.lpt-stats-char > .lpt-summary::before {
+  left: 10px;
+}
+.lpt-stats-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lpt-stats-form-tip {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--lpt-border);
+  border-radius: 6px;
+  background: var(--lpt-screen-bg);
+}
+
+/* Consistent height-to-font-height ratio for buttons with text */
+.lpt-root {
+  --lpt-text-btn-line-height: 1.2;
+  --lpt-text-btn-pad-y: 0.45em;
+  --lpt-text-btn-pad-x: 0.85em;
+}
+.lpt-root :is(
+  .lpt-button,
+  .lpt-save,
+  .lpt-cancel,
+  .lpt-delete,
+  .lpt-add,
+  .lpt-undo button,
+  .lpt-open-texts,
+  .lpt-update-now,
+  .lpt-add-draft,
+  .lpt-cross-link
+):not(:has(> img:only-child)):not(.lpt-stats-step):not(.lpt-stats-val):not(.lpt-stats-move) {
+  height: auto;
+  min-height: 0;
+  line-height: var(--lpt-text-btn-line-height);
+  padding: var(--lpt-text-btn-pad-y) var(--lpt-text-btn-pad-x);
+}
+.lpt-root .lpt-stats-form-help {
+  min-width: 2.1em;
+  padding-inline: 0.5em;
+}
+
+/* Undo bar dismiss button */
+.lpt-undo {
+  gap: 6px;
+}
+.lpt-undo > .lpt-help {
+  flex: 1;
+  min-width: 0;
+}
+.lpt-root .lpt-undo-dismiss {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  background: transparent;
+  border: 0;
+  color: var(--lpt-muted);
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: none;
+}
+.lpt-root .lpt-undo-dismiss:hover:not(:disabled) {
+  color: var(--lpt-text);
+  background: color-mix(in srgb, var(--lpt-accent) 16%, transparent);
+}
+
+/* Scene TIME & DATE: full card width for values, single-line TIME, cleaner DATE */
+.lpt-scene-when > .lpt-field-unit > .lpt-field {
+  padding-right: var(--lpt-space);
+}
+.lpt-scene-when > .lpt-field-unit > .lpt-field .lpt-field-label {
+  padding-right: 34px;
+}
+.lpt-scene-time .lpt-field-value {
+  font-size: clamp(16px, 4.8vw, var(--lpt-scene-time-size));
+  white-space: nowrap;
+}
+.lpt-scene-date .lpt-field-value {
+  font-size: var(--lpt-scene-date-size, 15px);
+  font-weight: var(--lpt-strong-weight);
+  line-height: 1.25;
+}
+.lpt-scene-when > .lpt-field-unit,
+.lpt-scene-when > .lpt-field-unit > .lpt-field {
+  border-bottom: 0;
+}
+
+/* Notes: tighter spacing between section header, note cards, and + button */
+.lpt-note-section > .lpt-section-body {
+  padding: 3px 2px 0;
+}
+.lpt-note-section .lpt-note {
+  margin-bottom: 4px;
+}
+.lpt-note-section .lpt-note:last-of-type {
+  margin-bottom: 0;
+}
+.lpt-note-section .lpt-section-add-row {
+  padding: 2px 2px 0;
+  margin-top: -2px;
+}
+
+/* Blend Home app tile tints into active Lumiverse theme while keeping distinct app hues */
+.lpt-root {
+  --lpt-tint-blend: 24%;
+  --lpt-tint-scene: color-mix(in srgb, var(--lpt-lilac-2) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-weather: color-mix(in srgb, var(--lpt-blue) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-locations: color-mix(in srgb, var(--lpt-yellow) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-notes: color-mix(in srgb, var(--lpt-pink-1) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-contacts: color-mix(in srgb, var(--lpt-lilac-1) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-messages: color-mix(in srgb, var(--lpt-blue) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-settings: color-mix(in srgb, var(--lpt-lilac-1) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-calls: color-mix(in srgb, var(--lpt-yellow) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-email: color-mix(in srgb, var(--lpt-pink-1) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-bank: color-mix(in srgb, var(--lpt-lilac-2) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-calendar: color-mix(in srgb, color-mix(in srgb, var(--lpt-theme-accent) 30%, #9ee3cf 70%) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+  --lpt-tint-stats: color-mix(in srgb, color-mix(in srgb, var(--lpt-theme-accent) 28%, #f4a4c0 72%) calc(100% - var(--lpt-tint-blend)), var(--lpt-theme-fill) var(--lpt-tint-blend));
+}
+.lpt-portrait-picker {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
 `;
 
 // src/message-reads.ts
@@ -9520,19 +9748,28 @@ class PersonalControls {
             const drawer = el3("div", "lpt-wording-block-drawer");
             if (isReadOnly)
               drawer.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default above to edit."));
+            const wrap = el3("div", "lpt-wording-editor-wrap");
             const area = el3("textarea", "lpt-wording-block-editor");
             area.value = block.body;
             area.maxLength = 3500;
             area.readOnly = isReadOnly;
             area.disabled = this.pending;
             area.setAttribute("aria-label", `${block.title} wording`);
-            area.addEventListener("input", () => {
-              const nextBlocks = parsed.blocks.map((b, i) => i === index ? { ...b, body: area.value } : b);
+            const syncBlock = (val) => {
+              area.value = val;
+              const nextBlocks = parsed.blocks.map((b, i) => i === index ? { ...b, body: val } : b);
               this.text = serializeWordingBlocks(parsed.preamble, nextBlocks);
               this.preview = "";
-              info.querySelector(".lpt-wording-block-preview").textContent = area.value.replace(/\s+/g, " ").trim() || "(Empty)";
-            });
-            drawer.append(area);
+              info.querySelector(".lpt-wording-block-preview").textContent = val.replace(/\s+/g, " ").trim() || "(Empty)";
+            };
+            area.addEventListener("input", () => syncBlock(area.value));
+            const expandBtn = el3("button", "lpt-wording-expand", "⤢");
+            expandBtn.type = "button";
+            expandBtn.setAttribute("aria-label", `Expand ${block.title} editor`);
+            expandBtn.title = "Expand editor";
+            expandBtn.addEventListener("click", () => this.openExpandedEditor(block.title, area.value, 3500, isReadOnly, syncBlock));
+            wrap.append(area, expandBtn);
+            drawer.append(wrap);
             const defaultBlock = defaults.blocks.find((b) => b.title === block.title);
             if (!isReadOnly && defaultBlock && block.body.trim() !== defaultBlock.body.trim()) {
               const resetSec = el3("button", "lpt-wording-block-reset", "Reset section");
@@ -9554,19 +9791,28 @@ class PersonalControls {
     } else {
       if (isReadOnly)
         this.wording.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default to edit. Keep [[phone_syntax]] for the protected format."));
+      const fullWrap = el3("div", "lpt-wording-editor-wrap");
       const editor = el3("textarea", "lpt-wording-editor");
       editor.value = this.text;
       editor.maxLength = 4000;
       editor.readOnly = isReadOnly;
       editor.disabled = this.pending;
       editor.setAttribute("aria-label", "Wording text");
-      editor.addEventListener("input", () => {
-        this.text = editor.value;
+      const syncFull = (val) => {
+        editor.value = val;
+        this.text = val;
         this.preview = "";
         this.note = this.text.includes(SYNTAX_TOKEN) ? "" : "Generated syntax will be appended: [[phone_syntax]] is missing.";
         note.textContent = this.note;
-      });
-      this.wording.append(editor, note);
+      };
+      editor.addEventListener("input", () => syncFull(editor.value));
+      const expandFull = el3("button", "lpt-wording-expand", "⤢");
+      expandFull.type = "button";
+      expandFull.setAttribute("aria-label", "Expand full prompt editor");
+      expandFull.title = "Expand editor";
+      expandFull.addEventListener("click", () => this.openExpandedEditor("Full prompt", editor.value, 4000, isReadOnly, syncFull));
+      fullWrap.append(editor, expandFull);
+      this.wording.append(fullWrap, note);
     }
     const buttons = el3("div", "lpt-personal-row");
     this.wording.append(buttons);
@@ -9578,6 +9824,47 @@ class PersonalControls {
     const pre = el3("pre", "lpt-wording-preview", this.preview);
     pre.hidden = !this.preview;
     this.wording.append(pre, el3("p", "lpt-personal-status", this.error));
+  }
+  openExpandedEditor(title, value, maxLength, readOnly, onChange) {
+    const host = this.wording.closest(".lpt-sidebar") ?? document.body;
+    host.querySelector(".lpt-wording-modal-backdrop")?.remove();
+    const backdrop = el3("div", "lpt-wording-modal-backdrop");
+    const modal = el3("div", "lpt-wording-modal");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", `${title} editor`);
+    const head = el3("div", "lpt-wording-modal-head");
+    head.append(el3("span", "lpt-wording-modal-title", title));
+    const close = () => {
+      backdrop.remove();
+      document.removeEventListener("keydown", onKey);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    };
+    const done = el3("button", "lpt-wording-modal-close", "Done");
+    done.type = "button";
+    done.addEventListener("click", close);
+    head.append(done);
+    const area = el3("textarea", "lpt-wording-modal-area");
+    area.value = value;
+    area.maxLength = maxLength;
+    area.readOnly = readOnly;
+    area.disabled = this.pending;
+    area.setAttribute("aria-label", `${title} wording`);
+    area.addEventListener("input", () => onChange(area.value));
+    modal.append(head, area);
+    backdrop.append(modal);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop)
+        close();
+    });
+    document.addEventListener("keydown", onKey);
+    host.append(backdrop);
+    area.focus();
   }
 }
 
@@ -9755,6 +10042,30 @@ class Sidebar {
       }
     }
   }
+  async saveTracking(on) {
+    if (!this.doc || this.saving || !this.actions.toggleTracking)
+      return;
+    const epoch = this.epoch, revision = this.doc.revision;
+    this.saving = true;
+    this.render();
+    try {
+      const doc = await this.actions.toggleTracking(on, revision);
+      if (epoch !== this.epoch)
+        return;
+      this.doc = doc;
+      this.status.textContent = on ? "Tracking turned on for this chat." : "Tracking turned off for this chat.";
+    } catch {
+      if (epoch === this.epoch)
+        this.status.textContent = "Could not update tracking. Try again.";
+    } finally {
+      if (epoch === this.epoch) {
+        const text = this.status.textContent;
+        this.saving = false;
+        this.render();
+        this.status.textContent = text;
+      }
+    }
+  }
   helpButton(label, text, box) {
     const btn = node("button", "lpt-help-btn", "?");
     btn.type = "button";
@@ -9884,8 +10195,33 @@ class Sidebar {
     const origin = this.epoch;
     this.root.replaceChildren();
     this.root.append(node("p", "lpt-side-chat", this.doc ? `Settings for this chat: ${this.name || "Unnamed chat"}` : "Open a chat to change tracker settings"));
+    if (this.doc && this.actions.toggleTracking) {
+      const trackWrap = node("div", "lpt-side-track-row");
+      const on = this.doc.trackingEnabled !== false;
+      const row = node("label", "lpt-side-setting lpt-safety-setting");
+      row.dataset.setting = "trackingEnabled";
+      const input = node("input", "lpt-side-checkbox");
+      input.type = "checkbox";
+      input.setAttribute("role", "switch");
+      input.checked = on;
+      input.setAttribute("aria-checked", String(on));
+      input.disabled = this.saving;
+      input.setAttribute("aria-label", "Track this chat");
+      input.addEventListener("change", () => {
+        input.setAttribute("aria-checked", String(input.checked));
+        if (origin === this.epoch && row.isConnected)
+          this.saveTracking(input.checked);
+      });
+      const lbl = node("span", "lpt-side-label");
+      lbl.append(node("span", "lpt-side-title", on ? "Tracking: On" : "Tracking: Off"));
+      const helpBox = node("p", "lpt-help-popover");
+      const helpBtn = this.helpButton("Track this chat", "Turn tracking on or off for this chat. Turning it off keeps all saved data.", helpBox);
+      row.append(input, lbl, helpBtn, helpBox);
+      trackWrap.append(row);
+      this.root.append(trackWrap);
+    }
     if (this.doc?.trackingEnabled === false) {
-      this.root.append(node("p", "lpt-side-help", "Tracking is off. Open the phone and choose Turn on for this chat."));
+      this.root.append(node("p", "lpt-side-help", "Tracking is off for this chat. Saved data is kept."));
       this.appearance();
       return;
     }
@@ -10033,16 +10369,16 @@ var sidebar_default = `/* Sidebar only: protected from the phone Shadow DOM/cust
    The toolbar is a separate flex row; only lpt-sidebar-scroll scrolls. */
 .lpt-sidebar-mount {padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
 .lpt-sidebar {
-  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-fill,#14101c) 72%, #000000 28%);
-  --lpt-side-btn-bg:var(--lumiverse-accent,#d2aef6);
-  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 80%, #ffffff 20%);
-  --lpt-side-btn-text:var(--lumiverse-accent-fg,#17131e);
-  --lpt-side-focus:var(--lumiverse-accent,#f6de8a);
-  --lpt-side-bg:var(--lumiverse-fill,#14101c);
-  --lpt-side-surface:var(--lumiverse-fill-subtle,#1c1627);
-  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 10%, transparent);
-  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 22%, transparent));
-  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 40%, transparent));
+  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill,#14101c)) 72%, #000000 28%);
+  --lpt-side-btn-bg:var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6));
+  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 80%, #ffffff 20%);
+  --lpt-side-btn-text:var(--lumiverse-primary-contrast, var(--lumiverse-accent-fg,#17131e));
+  --lpt-side-focus:var(--lumiverse-primary, var(--lumiverse-accent,#f6de8a));
+  --lpt-side-bg:var(--lumiverse-bg, var(--lumiverse-fill,#14101c));
+  --lpt-side-surface:var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle,#1c1627)));
+  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 10%, transparent);
+  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 22%, transparent));
+  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 40%, transparent));
   --lpt-side-text:var(--lumiverse-text,#f2ebff);
   --lpt-side-muted:var(--lumiverse-text-muted,#b5a6cc);
   --lpt-side-gap:6px;
@@ -10056,7 +10392,7 @@ var sidebar_default = `/* Sidebar only: protected from the phone Shadow DOM/cust
   --lpt-side-target:44px;
   box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;height:100%;max-height:100dvh;max-width:100%;overflow:hidden;padding:0;font:inherit;color:var(--lpt-side-text);background-color:var(--lpt-side-bg);container-type:inline-size;
 }
-@supports(color:rgb(from red r g b / 1)) {.lpt-sidebar {--lpt-side-bg:rgb(from var(--lumiverse-fill,#14101c) r g b / 1);}}
+@supports(color:rgb(from red r g b / 1)) {.lpt-sidebar {--lpt-side-bg:rgb(from var(--lumiverse-bg, var(--lumiverse-fill,#14101c)) r g b / 1);}}
 .lpt-sidebar div,.lpt-sidebar span,.lpt-sidebar p,.lpt-sidebar label,.lpt-sidebar fieldset,.lpt-sidebar details,.lpt-sidebar summary,.lpt-sidebar button,.lpt-sidebar input,.lpt-sidebar textarea,.lpt-sidebar select {box-sizing:border-box;}
 .lpt-sidebar [hidden] {display:none!important;}
 .lpt-sidebar button,.lpt-sidebar input,.lpt-sidebar textarea,.lpt-sidebar select,.lpt-sidebar summary {font:inherit;}
@@ -10320,12 +10656,12 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-sidebar {
   --lpt-side-pixel-font: "LPT Pixelify Sans", "Verdana", sans-serif;
   --lpt-side-body-font: "LPT Sour Gummy", "Verdana", sans-serif;
-  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-fill, #14101c) 96%, var(--lumiverse-accent, #d2aef6) 4%);
-  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-fill-subtle, #1c1627) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill, #14101c)) 96%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 4%);
+  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #1c1627))) 94%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 6%);
   --lpt-side-inner: color-mix(in srgb, var(--lpt-side-bg) 72%, var(--lpt-side-surface) 28%);
-  --lpt-side-border: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 36%, var(--lumiverse-border, #3a3445) 64%);
-  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 68%, var(--lumiverse-border-hover, #77648f) 32%);
-  --lpt-side-shadow: color-mix(in srgb, var(--lumiverse-fill, #0d0a12) 70%, #000000 30%);
+  --lpt-side-border: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 36%, var(--lumiverse-border, #3a3445) 64%);
+  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 68%, var(--lumiverse-border-hover, #77648f) 32%);
+  --lpt-side-shadow: color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill, #0d0a12)) 70%, #000000 30%);
   --lpt-side-font-size: 13px;
   --lpt-side-scope-size: 10.5px;
   font-family: var(--lpt-side-body-font);
@@ -10333,8 +10669,8 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 }
 @supports(color:rgb(from red r g b / 1)) {
   .lpt-sidebar {
-    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-fill, #14101c) r g b / 1) 96%, var(--lumiverse-accent, #d2aef6) 4%);
-    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-fill-subtle, #1c1627) r g b / 1) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-bg, var(--lumiverse-fill, #14101c)) r g b / 1) 96%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 4%);
+    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #1c1627))) r g b / 1) 94%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 6%);
   }
 }
 
@@ -10952,6 +11288,99 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   object-fit: contain;
   image-rendering: pixelated;
 }
+
+/* Wording textarea expand button & full-screen modal editor */
+.lpt-wording-editor-wrap {
+  position: relative;
+}
+.lpt-wording-editor-wrap > textarea {
+  padding-right: 38px;
+}
+.lpt-wording-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-text);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.lpt-wording-expand:hover {
+  border-color: var(--lpt-side-border-strong);
+  background: var(--lpt-side-hover);
+}
+.lpt-wording-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--lumiverse-modal-backdrop, rgba(0, 0, 0, 0.72));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.lpt-wording-modal {
+  width: min(680px, 100%);
+  height: min(85vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1.5px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-bg);
+  color: var(--lpt-side-text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+.lpt-wording-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lpt-wording-modal-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.lpt-wording-modal-close {
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-btn-bg);
+  color: var(--lpt-side-btn-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.lpt-wording-modal-area {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-text);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+}
+.lpt-side-track-row {
+  margin: 4px 0 8px;
+}
 `;
 
 // src/helper-status.ts
@@ -11112,6 +11541,34 @@ function setup(ctx) {
       if (payload.isUser === false || [TEXT_TAG, "phone-email"].includes(tagName) && payload.isUser === true)
         scheduleSync();
     }));
+  const portraitOptRequests = new Map;
+  const portraitPickRequests = new Map;
+  const requestPortraitOptions = () => {
+    if (disposed || !activeChat || !current || current.trackingEnabled === false)
+      return Promise.resolve([]);
+    const requestId = nextUiId(), chat = activeChat;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        portraitOptRequests.delete(requestId);
+        resolve([]);
+      }, 1e4);
+      portraitOptRequests.set(requestId, { chat, resolve, reject, timer });
+      ctx.sendToBackend({ type: "phone_portrait_options", requestId, chatId: chat });
+    });
+  };
+  const pickLumiversePortrait = (imageId) => {
+    if (disposed || !activeChat || !current || current.trackingEnabled === false)
+      return Promise.reject(new Error("No active chat."));
+    const requestId = nextUiId(), chat = activeChat;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        portraitPickRequests.delete(requestId);
+        reject(new Error("Image load timed out."));
+      }, 15000);
+      portraitPickRequests.set(requestId, { chat, resolve, reject, timer });
+      ctx.sendToBackend({ type: "phone_portrait_pick", requestId, chatId: chat, imageId });
+    });
+  };
   const requestPortraits = () => {
     if (disposed || !activeChat || !current || current.trackingEnabled === false || portraitChat === activeChat)
       return;
@@ -11357,7 +11814,7 @@ function setup(ctx) {
   scroll.append(help);
   panel.append(recoveryActions, results, scroll);
   tab.root.append(panel);
-  sidebar = new Sidebar(scroll, { setup, personal, update: async (settings, revision) => await update({ settings }, revision), connections: async () => await requestTracker("phone_connections"), css: (change) => prefsChange(change), applyCSS: (change) => {
+  sidebar = new Sidebar(scroll, { setup, personal, update: async (settings, revision) => await update({ settings }, revision), toggleTracking: async (trackingEnabled, revision) => await update({ trackingEnabled }, revision), connections: async () => await requestTracker("phone_connections"), css: (change) => prefsChange(change), applyCSS: (change) => {
     if (change.sidebarCss !== undefined)
       applySidebarStyle(change.sidebarCss);
     if (change.css !== undefined)
@@ -11444,6 +11901,8 @@ function setup(ctx) {
         update,
         uuid: nextUiId,
         portraits: requestPortraits,
+        portraitOptions: requestPortraitOptions,
+        pickPortrait: pickLumiversePortrait,
         preferences: prefsChange,
         markRead,
         draft: (chatId, to, text, group) => {
@@ -11506,6 +11965,27 @@ function setup(ctx) {
     if (isRecord(payload) && payload.type === "phone_portraits_result") {
       if (payload.requestId === portraitRequest && payload.chatId === activeChat)
         view?.receivePortraitSources(payload.sources);
+      return;
+    }
+    if (isRecord(payload) && payload.type === "phone_portrait_options_result" && typeof payload.requestId === "string") {
+      const r = portraitOptRequests.get(payload.requestId);
+      if (r) {
+        clearTimeout(r.timer);
+        portraitOptRequests.delete(payload.requestId);
+        r.resolve(payload.chatId === r.chat && Array.isArray(payload.options) ? payload.options : []);
+      }
+      return;
+    }
+    if (isRecord(payload) && (payload.type === "phone_portrait_pick_result" || payload.type === "phone_portrait_pick_error") && typeof payload.requestId === "string") {
+      const r = portraitPickRequests.get(payload.requestId);
+      if (r) {
+        clearTimeout(r.timer);
+        portraitPickRequests.delete(payload.requestId);
+        if (payload.type === "phone_portrait_pick_result" && payload.chatId === r.chat && typeof payload.data === "string")
+          r.resolve(payload.data);
+        else
+          r.reject(new Error(typeof payload.message === "string" ? payload.message : "Could not load image."));
+      }
       return;
     }
     if (disposed || !isRecord(payload))

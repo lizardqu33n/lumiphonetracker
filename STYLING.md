@@ -1266,6 +1266,12 @@ These keep existing sidebar color/font variables and add no new settings or phon
 | `--lpt-scene-time-size` | `var(--lpt-location-size)` | Font size of the Scene time value (`.lpt-scene-time .lpt-field-value`), matching the Scene location value size. |
 | `--lpt-weather-desc-size` | `1rem` | Font size of the Weather description and alert text (leaves `.lpt-weather-corner-badge` and `.lpt-weather-controls` unchanged). |
 | `--lpt-weather-hero-gap` | `0px` | Vertical gap between the Weather condition block and temperature display inside `.lpt-weather-hero`. |
+| `--lpt-text-btn-line-height` | `1.2` | Line height for text-bearing buttons so button height scales consistently with font size. |
+| `--lpt-text-btn-pad-y` | `0.45em` | Vertical padding for text-bearing buttons (consistent height-to-font-height ratio). |
+| `--lpt-text-btn-pad-x` | `0.85em` | Horizontal padding for text-bearing buttons. |
+| `--lpt-theme-secondary` | `var(--lumiverse-secondary, ...)` | Secondary theme color following Lumiverse's active theme. |
+| `--lpt-scene-date-size` | `15px` | Font size of the Scene date value (`.lpt-scene-date .lpt-field-value`). |
+| `--lpt-tint-blend` | `24%` | Percentage of `--lpt-theme-fill` mixed into Home screen `--lpt-tint-*` app tiles so they harmonize with custom Lumiverse themes. |
 | `--lpt-side-icon-btn-size` | `44px` | Minimum width and height of interactive icon buttons in the sidebar (toolbar buttons, `?` help toggle, App Store add/remove buttons). |
 | `--lpt-side-icon-btn-pad` | `0px` | Inner padding of interactive icon buttons in the sidebar. |
 

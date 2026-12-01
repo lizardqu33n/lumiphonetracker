@@ -9,7 +9,7 @@ import {cardNames} from "./card-access";
 import { PersonalStore, emptyPersonal, builtInPresets, selectedWording } from "./personal-settings";
 import { defaultWordingTemplate, formatMacro } from "./phone-macros";
 import { emptyDocument } from "./model";
-import {loadPortraitSources} from "./portrait-sources";
+import {loadPortraitSources,listLumiversePortraitOptions,readLumiversePortraitImage} from "./portrait-sources";
 import type { LlmMessageDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { BUILD_STEP, EXTENSION_NAME, isRecord } from "./shared";
 import { PhoneStore } from "./phone-store";
@@ -153,6 +153,12 @@ spindle.onFrontendMessage((payload, userId) => {
       const base=doc??emptyDocument("");
       secondaryReply("phone_personal",{type:"phone_personal_result",requestId:payload.requestId,chatId,personal:value,templates:{main:defaultWordingTemplate(base),helper:""},snapshot:snapshot?phoneSnapshot(snapshot as import("./model").Document,userId):undefined,preview},userId);
     })().catch(error=>secondaryFailure("phone_personal","personal.request",error,{type:"phone_personal_error",requestId:payload.requestId,message:"Could not save. Check the name, limits and current chat; then try again."},userId));return;
+  }
+  if(isRecord(payload)&&payload.type==="phone_portrait_options"&&typeof payload.chatId==="string"&&payload.chatId.length<=256&&typeof payload.requestId==="string"&&payload.requestId.length<=100){
+    void(async()=>{requireReadPermissions();const doc=await store.settingsPreview(userId,payload.chatId as string);const options=doc.trackingEnabled===false?[]:await listLumiversePortraitOptions(spindle,doc.chatId,userId);secondaryReply("phone_portrait_options",{type:"phone_portrait_options_result",requestId:payload.requestId,chatId:doc.chatId,options},userId);})().catch(error=>secondaryFailure("phone_portrait_options","portraits.options",error,{type:"phone_portrait_options_result",requestId:payload.requestId,chatId:payload.chatId,options:[]},userId));return;
+  }
+  if(isRecord(payload)&&payload.type==="phone_portrait_pick"&&typeof payload.chatId==="string"&&payload.chatId.length<=256&&typeof payload.requestId==="string"&&payload.requestId.length<=100&&typeof payload.imageId==="string"&&payload.imageId.length<=256){
+    void(async()=>{requireReadPermissions();const doc=await store.settingsPreview(userId,payload.chatId as string);if(doc.trackingEnabled===false)throw new Error("Tracking is off for this chat.");const data=await readLumiversePortraitImage(spindle,doc.chatId,userId,payload.imageId as string);secondaryReply("phone_portrait_pick",{type:"phone_portrait_pick_result",requestId:payload.requestId,chatId:doc.chatId,imageId:payload.imageId,data},userId);})().catch(error=>secondaryFailure("phone_portrait_pick","portraits.pick",error,{type:"phone_portrait_pick_error",requestId:payload.requestId,chatId:payload.chatId,message:error instanceof Error?error.message:"Could not load that Lumiverse image."},userId));return;
   }
   if(isRecord(payload)&&payload.type==="phone_portraits"&&typeof payload.chatId==="string"&&payload.chatId.length<=256&&typeof payload.requestId==="string"&&payload.requestId.length<=100){
     void(async()=>{requireReadPermissions();const doc=await store.settingsPreview(userId,payload.chatId as string);if(doc.trackingEnabled===false){secondaryReply("phone_portraits",{type:"phone_portraits_result",requestId:payload.requestId,chatId:doc.chatId,sources:{characters:[]}},userId);return;}const player=await spindle.macros.resolve("{{user}}",{chatId:doc.chatId,userId,commit:false});const sources=await loadPortraitSources(spindle,doc.chatId,userId,!player.diagnostics.length?player.text.trim():undefined,(operation,error)=>logFailure(warn,{operation,event:"phone_portraits",outcome:"initials-fallback"},error));secondaryReply("phone_portraits",{type:"phone_portraits_result",requestId:payload.requestId,chatId:doc.chatId,sources},userId);})().catch(error=>secondaryFailure("phone_portraits","portraits.request",error,{type:"phone_portraits_result",requestId:payload.requestId,chatId:payload.chatId,sources:{characters:[]}},userId));return;

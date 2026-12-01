@@ -2,16 +2,16 @@
    The toolbar is a separate flex row; only lpt-sidebar-scroll scrolls. */
 .lpt-sidebar-mount {padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
 .lpt-sidebar {
-  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-fill,#14101c) 72%, #000000 28%);
-  --lpt-side-btn-bg:var(--lumiverse-accent,#d2aef6);
-  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 80%, #ffffff 20%);
-  --lpt-side-btn-text:var(--lumiverse-accent-fg,#17131e);
-  --lpt-side-focus:var(--lumiverse-accent,#f6de8a);
-  --lpt-side-bg:var(--lumiverse-fill,#14101c);
-  --lpt-side-surface:var(--lumiverse-fill-subtle,#1c1627);
-  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 10%, transparent);
-  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 22%, transparent));
-  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-accent,#d2aef6) 40%, transparent));
+  --lpt-side-outline:color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill,#14101c)) 72%, #000000 28%);
+  --lpt-side-btn-bg:var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6));
+  --lpt-side-btn-hover-bg:color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 80%, #ffffff 20%);
+  --lpt-side-btn-text:var(--lumiverse-primary-contrast, var(--lumiverse-accent-fg,#17131e));
+  --lpt-side-focus:var(--lumiverse-primary, var(--lumiverse-accent,#f6de8a));
+  --lpt-side-bg:var(--lumiverse-bg, var(--lumiverse-fill,#14101c));
+  --lpt-side-surface:var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle,#1c1627)));
+  --lpt-side-hover:color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 10%, transparent);
+  --lpt-side-border:var(--lumiverse-border,color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 22%, transparent));
+  --lpt-side-border-strong:var(--lumiverse-border-hover,color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6)) 40%, transparent));
   --lpt-side-text:var(--lumiverse-text,#f2ebff);
   --lpt-side-muted:var(--lumiverse-text-muted,#b5a6cc);
   --lpt-side-gap:6px;
@@ -25,7 +25,7 @@
   --lpt-side-target:44px;
   box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;height:100%;max-height:100dvh;max-width:100%;overflow:hidden;padding:0;font:inherit;color:var(--lpt-side-text);background-color:var(--lpt-side-bg);container-type:inline-size;
 }
-@supports(color:rgb(from red r g b / 1)) {.lpt-sidebar {--lpt-side-bg:rgb(from var(--lumiverse-fill,#14101c) r g b / 1);}}
+@supports(color:rgb(from red r g b / 1)) {.lpt-sidebar {--lpt-side-bg:rgb(from var(--lumiverse-bg, var(--lumiverse-fill,#14101c)) r g b / 1);}}
 .lpt-sidebar div,.lpt-sidebar span,.lpt-sidebar p,.lpt-sidebar label,.lpt-sidebar fieldset,.lpt-sidebar details,.lpt-sidebar summary,.lpt-sidebar button,.lpt-sidebar input,.lpt-sidebar textarea,.lpt-sidebar select {box-sizing:border-box;}
 .lpt-sidebar [hidden] {display:none!important;}
 .lpt-sidebar button,.lpt-sidebar input,.lpt-sidebar textarea,.lpt-sidebar select,.lpt-sidebar summary {font:inherit;}
@@ -289,12 +289,12 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 .lpt-sidebar {
   --lpt-side-pixel-font: "LPT Pixelify Sans", "Verdana", sans-serif;
   --lpt-side-body-font: "LPT Sour Gummy", "Verdana", sans-serif;
-  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-fill, #14101c) 96%, var(--lumiverse-accent, #d2aef6) 4%);
-  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-fill-subtle, #1c1627) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+  --lpt-side-bg: color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill, #14101c)) 96%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 4%);
+  --lpt-side-surface: color-mix(in srgb, var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #1c1627))) 94%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 6%);
   --lpt-side-inner: color-mix(in srgb, var(--lpt-side-bg) 72%, var(--lpt-side-surface) 28%);
-  --lpt-side-border: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 36%, var(--lumiverse-border, #3a3445) 64%);
-  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-accent, #d2aef6) 68%, var(--lumiverse-border-hover, #77648f) 32%);
-  --lpt-side-shadow: color-mix(in srgb, var(--lumiverse-fill, #0d0a12) 70%, #000000 30%);
+  --lpt-side-border: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 36%, var(--lumiverse-border, #3a3445) 64%);
+  --lpt-side-border-strong: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 68%, var(--lumiverse-border-hover, #77648f) 32%);
+  --lpt-side-shadow: color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill, #0d0a12)) 70%, #000000 30%);
   --lpt-side-font-size: 13px;
   --lpt-side-scope-size: 10.5px;
   font-family: var(--lpt-side-body-font);
@@ -302,8 +302,8 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 }
 @supports(color:rgb(from red r g b / 1)) {
   .lpt-sidebar {
-    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-fill, #14101c) r g b / 1) 96%, var(--lumiverse-accent, #d2aef6) 4%);
-    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-fill-subtle, #1c1627) r g b / 1) 94%, var(--lumiverse-accent, #d2aef6) 6%);
+    --lpt-side-bg: color-mix(in srgb, rgb(from var(--lumiverse-bg, var(--lumiverse-fill, #14101c)) r g b / 1) 96%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 4%);
+    --lpt-side-surface: color-mix(in srgb, rgb(from var(--lumiverse-bg-elevated, var(--lumiverse-card-bg, var(--lumiverse-fill-subtle, #1c1627))) r g b / 1) 94%, var(--lumiverse-primary, var(--lumiverse-accent, #d2aef6)) 6%);
   }
 }
 
@@ -920,4 +920,97 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   max-height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
+}
+
+/* Wording textarea expand button & full-screen modal editor */
+.lpt-wording-editor-wrap {
+  position: relative;
+}
+.lpt-wording-editor-wrap > textarea {
+  padding-right: 38px;
+}
+.lpt-wording-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-text);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.lpt-wording-expand:hover {
+  border-color: var(--lpt-side-border-strong);
+  background: var(--lpt-side-hover);
+}
+.lpt-wording-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--lumiverse-modal-backdrop, rgba(0, 0, 0, 0.72));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.lpt-wording-modal {
+  width: min(680px, 100%);
+  height: min(85vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1.5px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-bg);
+  color: var(--lpt-side-text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+.lpt-wording-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lpt-wording-modal-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.lpt-wording-modal-close {
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-btn-bg);
+  color: var(--lpt-side-btn-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.lpt-wording-modal-area {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-text);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+}
+.lpt-side-track-row {
+  margin: 4px 0 8px;
 }

@@ -2285,8 +2285,6 @@ function applyCalendar(doc, updates, at, prose, tombstones, reserved) {
     const old = entries.find((e) => normalize(e.name) === key);
     if (!old && update.completed !== undefined)
       continue;
-    if (!old && !normalize(prose).includes(key))
-      continue;
     const waiting = [...reserved].filter((k) => !tombstones.has(`calendar/${k}`) && !entries.some((e) => normalize(e.name) === k)).length;
     if (!old && (entries.length >= CALENDAR_CAP || !reserved.has(key) && entries.length + waiting >= CALENDAR_CAP)) {
       const notice = `Calendar is full (${CALENDAR_CAP}/${CALENDAR_CAP}). Delete an event to make room.`;
@@ -4102,6 +4100,66 @@ async function loadPortraitSources(api, chatId, userId, player, onFailure) {
       onFailure?.("portraits.persona", error);
     }
   return result;
+}
+async function listLumiversePortraitOptions(api, chatId, userId) {
+  const options = [];
+  if (!userId || !chatId || !api.permissions.has("images"))
+    return options;
+  const chat = await api.chats.get(chatId, userId);
+  if (!chat || chat.id !== chatId)
+    return options;
+  const seen = new Set;
+  const push = (id, label, kind) => {
+    if (!id || seen.has(id))
+      return;
+    seen.add(id);
+    options.push({ id, label: label.slice(0, 120), kind });
+  };
+  if (api.permissions.has("characters") && chat.character_id) {
+    try {
+      const c = await api.characters.get(chat.character_id, userId);
+      if (c) {
+        const fullName = c.name.trim() || "Character";
+        if (c.image_id)
+          push(c.image_id, `${fullName}-avatar`, "character");
+        if (typeof api.characters.getGallery === "function") {
+          const gallery = await api.characters.getGallery(chat.character_id, userId);
+          for (let i = 0;i < gallery.length; i++) {
+            const item = gallery[i];
+            const rawName = (item.caption || "").trim() || (item.reference || "").replace(/^gallery:\/\//i, "").trim() || `gallery ${i + 1}`;
+            push(item.image_id, `${fullName}-${rawName}`, "gallery");
+          }
+        }
+      }
+    } catch {}
+  }
+  if (api.permissions.has("personas")) {
+    try {
+      const active = await api.personas.getActive(userId);
+      if (active?.image_id) {
+        const pName = active.name.trim() || "Persona";
+        push(active.image_id, `${pName}-current persona`, "persona");
+      }
+    } catch {}
+    try {
+      const listed = await api.personas.list({ limit: 100, userId });
+      for (const p of listed?.data ?? []) {
+        if (!p?.image_id)
+          continue;
+        const pName = p.name.trim() || "Persona";
+        push(p.image_id, `${pName}-persona`, "persona");
+      }
+    } catch {}
+  }
+  return options;
+}
+async function readLumiversePortraitImage(api, chatId, userId, imageId) {
+  if (!imageId || imageId.length > 256)
+    throw new Error("Invalid image selection.");
+  const allowed = await listLumiversePortraitOptions(api, chatId, userId);
+  if (!allowed.some((o) => o.id === imageId))
+    throw new Error("Selected image is not available for this chat.");
+  return rasterData(await api.images.readBinary(imageId, userId));
 }
 
 // src/manual-undo.ts
@@ -6617,6 +6675,26 @@ spindle.onFrontendMessage((payload, userId) => {
       const base = doc ?? emptyDocument("");
       secondaryReply("phone_personal", { type: "phone_personal_result", requestId: payload.requestId, chatId, personal: value, templates: { main: defaultWordingTemplate(base), helper: "" }, snapshot: snapshot ? phoneSnapshot(snapshot, userId) : undefined, preview }, userId);
     })().catch((error) => secondaryFailure("phone_personal", "personal.request", error, { type: "phone_personal_error", requestId: payload.requestId, message: "Could not save. Check the name, limits and current chat; then try again." }, userId));
+    return;
+  }
+  if (isRecord(payload) && payload.type === "phone_portrait_options" && typeof payload.chatId === "string" && payload.chatId.length <= 256 && typeof payload.requestId === "string" && payload.requestId.length <= 100) {
+    (async () => {
+      requireReadPermissions();
+      const doc = await store.settingsPreview(userId, payload.chatId);
+      const options = doc.trackingEnabled === false ? [] : await listLumiversePortraitOptions(spindle, doc.chatId, userId);
+      secondaryReply("phone_portrait_options", { type: "phone_portrait_options_result", requestId: payload.requestId, chatId: doc.chatId, options }, userId);
+    })().catch((error) => secondaryFailure("phone_portrait_options", "portraits.options", error, { type: "phone_portrait_options_result", requestId: payload.requestId, chatId: payload.chatId, options: [] }, userId));
+    return;
+  }
+  if (isRecord(payload) && payload.type === "phone_portrait_pick" && typeof payload.chatId === "string" && payload.chatId.length <= 256 && typeof payload.requestId === "string" && payload.requestId.length <= 100 && typeof payload.imageId === "string" && payload.imageId.length <= 256) {
+    (async () => {
+      requireReadPermissions();
+      const doc = await store.settingsPreview(userId, payload.chatId);
+      if (doc.trackingEnabled === false)
+        throw new Error("Tracking is off for this chat.");
+      const data = await readLumiversePortraitImage(spindle, doc.chatId, userId, payload.imageId);
+      secondaryReply("phone_portrait_pick", { type: "phone_portrait_pick_result", requestId: payload.requestId, chatId: doc.chatId, imageId: payload.imageId, data }, userId);
+    })().catch((error) => secondaryFailure("phone_portrait_pick", "portraits.pick", error, { type: "phone_portrait_pick_error", requestId: payload.requestId, chatId: payload.chatId, message: error instanceof Error ? error.message : "Could not load that Lumiverse image." }, userId));
     return;
   }
   if (isRecord(payload) && payload.type === "phone_portraits" && typeof payload.chatId === "string" && payload.chatId.length <= 256 && typeof payload.requestId === "string" && payload.requestId.length <= 100) {

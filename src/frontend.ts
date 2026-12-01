@@ -98,6 +98,26 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     if (payload.isUser === false || ([TEXT_TAG,"phone-email"].includes(tagName) && payload.isUser === true)) scheduleSync();
   }));
 
+  const portraitOptRequests = new Map<string, { chat: string; resolve: (v: Array<{ id: string; label: string; kind: "character" | "gallery" | "persona" }>) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const portraitPickRequests = new Map<string, { chat: string; resolve: (v: string) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const requestPortraitOptions = (): Promise<Array<{ id: string; label: string; kind: "character" | "gallery" | "persona" }>> => {
+    if (disposed || !activeChat || !current || current.trackingEnabled === false) return Promise.resolve([]);
+    const requestId = nextUiId(), chat = activeChat;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { portraitOptRequests.delete(requestId); resolve([]); }, 10000);
+      portraitOptRequests.set(requestId, { chat, resolve, reject, timer });
+      ctx.sendToBackend({ type: "phone_portrait_options", requestId, chatId: chat });
+    });
+  };
+  const pickLumiversePortrait = (imageId: string): Promise<string> => {
+    if (disposed || !activeChat || !current || current.trackingEnabled === false) return Promise.reject(new Error("No active chat."));
+    const requestId = nextUiId(), chat = activeChat;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { portraitPickRequests.delete(requestId); reject(new Error("Image load timed out.")); }, 15000);
+      portraitPickRequests.set(requestId, { chat, resolve, reject, timer });
+      ctx.sendToBackend({ type: "phone_portrait_pick", requestId, chatId: chat, imageId });
+    });
+  };
   const requestPortraits=()=>{
     if(disposed||!activeChat||!current||current.trackingEnabled===false||portraitChat===activeChat)return;
     portraitChat=activeChat;portraitRequest=nextUiId();ctx.sendToBackend({type:"phone_portraits",requestId:portraitRequest,chatId:activeChat});
@@ -202,7 +222,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   recoveryActions.setAttribute("role","toolbar");recoveryActions.setAttribute("aria-label","Phone actions");recoveryActions.append(open,refreshButton,resetButton,toolbarHelpBtn);
   const results=document.createElement("div");results.className="lpt-toolbar-results";results.append(toolbarHelpBox,...statuses);
   const scroll=document.createElement("div");scroll.className="lpt-sidebar-scroll lpt-sidebar-style-boundary";scroll.append(help);panel.append(recoveryActions,results,scroll);tab.root.append(panel);
-  sidebar=new Sidebar(scroll,{setup,personal,update:async(settings,revision)=>await update({settings},revision),connections:async()=>await requestTracker("phone_connections") as ConnectionsInfo,css:change=>prefsChange(change),applyCSS:change=>{if(change.sidebarCss!==undefined)applySidebarStyle(change.sidebarCss);if(change.css!==undefined)view?.applyCSS(change.css);appearanceEpoch++;preferences={...preferences,...change};}},preferences);
+  sidebar=new Sidebar(scroll,{setup,personal,update:async(settings,revision)=>await update({settings},revision),toggleTracking:async(trackingEnabled,revision)=>await update({trackingEnabled},revision),connections:async()=>await requestTracker("phone_connections") as ConnectionsInfo,css:change=>prefsChange(change),applyCSS:change=>{if(change.sidebarCss!==undefined)applySidebarStyle(change.sidebarCss);if(change.css!==undefined)view?.applyCSS(change.css);appearanceEpoch++;preferences={...preferences,...change};}},preferences);
   updateBusy();disposers.push(()=>{clearTimeout(toolbarTimer);for(const r of personalRequests.values()){clearTimeout(r.timer);r.reject(Error("Closed"));}personalRequests.clear();sidebar?.destroy();},()=>tab.destroy());
   disposers.push(tab.onActivate(() => { void ensureWidget(); }));
 
@@ -237,7 +257,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       const base = document.createElement("style"); base.textContent = css;
       const custom = document.createElement("style"); shadow.append(base, custom);
       viewport.append(island); transport.append(viewport); widget.root.append(placementStyle, transport);
-      view = new PhoneView(shadow, custom, { update, uuid:nextUiId, portraits:requestPortraits, preferences: prefsChange, markRead,
+      view = new PhoneView(shadow, custom, { update, uuid:nextUiId, portraits:requestPortraits,portraitOptions:requestPortraitOptions,pickPortrait:pickLumiversePortrait, preferences: prefsChange, markRead,
         draft: (chatId, to, text,group) => {
           if (disposed || activeChat !== chatId || current?.chatId !== chatId || current.trackingEnabled===false || (!current.settings.apps.Messages||!current.settings.enabled.messages)) throw new Error("The chat changed. Reopen the original conversation.");
           return addReplyDraft(ctx, chatId, current.currentPlayer ?? "", to, text,group);
@@ -274,6 +294,8 @@ export function setup(ctx: SpindleFrontendContext): () => void {
   disposers.push(ctx.onBackendMessage(payload => {
     if(disposed)return;
     if(isRecord(payload)&&payload.type==="phone_portraits_result") {if(payload.requestId===portraitRequest&&payload.chatId===activeChat)void view?.receivePortraitSources(payload.sources);return;}
+    if(isRecord(payload)&&payload.type==="phone_portrait_options_result"&&typeof payload.requestId==="string"){const r=portraitOptRequests.get(payload.requestId);if(r){clearTimeout(r.timer);portraitOptRequests.delete(payload.requestId);r.resolve(payload.chatId===r.chat&&Array.isArray(payload.options)?payload.options:[]);}return;}
+    if(isRecord(payload)&&(payload.type==="phone_portrait_pick_result"||payload.type==="phone_portrait_pick_error")&&typeof payload.requestId==="string"){const r=portraitPickRequests.get(payload.requestId);if(r){clearTimeout(r.timer);portraitPickRequests.delete(payload.requestId);if(payload.type==="phone_portrait_pick_result"&&payload.chatId===r.chat&&typeof payload.data==="string")r.resolve(payload.data);else r.reject(new Error(typeof payload.message==="string"?payload.message:"Could not load image."));}return;}
 
     if (disposed || !isRecord(payload)) return;
     if(payload.type==="phone_model_failure"){if(activeChat&&payload.chatId===activeChat)showModelError(typeof payload.message==="string"?safeModelMessage(payload.message):"");return;}
