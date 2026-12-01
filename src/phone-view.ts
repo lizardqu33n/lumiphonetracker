@@ -315,7 +315,7 @@ export class PhoneView {
     const softBtn = (label: string, cls: string, fn: () => void) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     if (this.app === "Home") {
       setSoftkeys(null, null);
-      if(this.doc&&this.doc.trackingEnabled===false){const offCard=el("div","lpt-card lpt-chat-off-card");offCard.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."),button("Turn on for this chat","lpt-button lpt-chat-toggle",()=>{void this.change({trackingEnabled:true});}));this.content.append(offCard);this.refreshBadges();this.measure();return;}
+      if(this.doc&&this.doc.trackingEnabled===false){const offCard=el("div","lpt-card lpt-chat-off-card");offCard.append(el("p","lpt-chat-off lpt-help","Tracking is off for this chat. Saved data is kept."),(()=>{const tb=button("","lpt-button lpt-chat-toggle lpt-power-btn",()=>{void this.change({trackingEnabled:true});});const pi=actionImage("powerOn");pi.className="lpt-power-icon";tb.append(pi,el("span","","Turn on for this chat"));return tb;})());this.content.append(offCard);this.refreshBadges();this.measure();return;}
       const home = el("div", "lpt-home");home.setAttribute("role","group");home.setAttribute("aria-label","Apps. Use number keys to open apps, or arrow keys and Enter.");
       for (const [index,app] of APPS.filter(a=>this.doc?.settings.apps[a]).entries()) {
         const b = button("", "lpt-app-button", () => this.navigate(app)); b.dataset.app = app;
@@ -362,7 +362,7 @@ export class PhoneView {
       this.content.append(notice);
     }
     this.frame.querySelector(".lpt-undo")?.remove();
-    if(this.doc?.undo&&this.doc.undo.revision===this.doc.revision&&this.dismissedUndoRev!==this.doc.revision){const rev=this.doc.revision;const undo=el("div","lpt-undo");const dismiss=button("\u00d7","lpt-undo-dismiss",()=>{this.dismissedUndoRev=rev;undo.remove();});dismiss.setAttribute("aria-label","Dismiss undo");dismiss.title="Dismiss";undo.append(dismiss,el("span","lpt-help",this.doc.undo.label),button("Undo","lpt-button lpt-undo-button",()=>{void this.change({undo:true});}));this.frame.insertBefore(undo,this.content);}
+    if(this.doc?.undo&&this.doc.undo.revision===this.doc.revision&&this.dismissedUndoRev!==this.doc.revision){const rev=this.doc.revision;const undo=el("div","lpt-undo");const dismiss=button("\u00d7","lpt-undo-dismiss",()=>{this.dismissedUndoRev=rev;undo.remove();});dismiss.setAttribute("aria-label","Dismiss undo");dismiss.title="Dismiss";const undoBtn=button("","lpt-button lpt-undo-button lpt-icon-action",()=>{void this.change({undo:true});});undoBtn.setAttribute("aria-label","Undo");undoBtn.title="Undo";undoBtn.append(actionImage("undo"));undo.append(dismiss,el("span","lpt-help",this.doc.undo.label),undoBtn);this.frame.insertBefore(undo,this.content);}
     this.error.setAttribute("role", "alert"); this.status.setAttribute("aria-live", "polite"); this.content.append(this.error, this.status);
     this.refreshBadges();
     if (replyFocus) {
@@ -504,11 +504,11 @@ export class PhoneView {
     parent.append(row);
   }
   private mergeContactUI(parent:HTMLElement,c:Contact):void {
-    if(this.doc!.state.contacts.length<2)return;const epoch=this.chatEpoch,open=button("Merge","lpt-button lpt-merge-open",()=>{
+    if(this.doc!.state.contacts.length<2)return;const epoch=this.chatEpoch,open=button("","lpt-button lpt-merge-open lpt-icon-action",()=>{
       const box=el("div","lpt-merge-confirm"),label=el("label","lpt-merge-label","Keep this contact:"),select=el("select","lpt-input lpt-merge-target");select.setAttribute("aria-label","Contact to keep");const placeholder=el("option","lpt-merge-option","Choose a contact");placeholder.value="";select.append(placeholder);
       for(const other of this.doc!.state.contacts)if(other!==c){const option=el("option","lpt-merge-option",other.name);option.value=other.name;select.append(option);}label.append(select);box.append(label,el("p","lpt-help lpt-merge-help","Keeps that contact's values and fills empty fields. Original records stay in saved merge history."));
       const confirm=button("Confirm merge","lpt-button lpt-merge-save",()=>{if(epoch===this.chatEpoch&&box.isConnected){this.selectedContact=normalize(select.value);void this.change({mergeContacts:{from:c.name,into:select.value,confirm:true}});}});confirm.disabled=true;select.addEventListener("change",()=>{confirm.disabled=!select.value;});box.append(confirm,button("Cancel","lpt-button lpt-merge-cancel",()=>box.remove()));parent.append(box);
-    });open.setAttribute("aria-label","Merge contacts");open.title="Merge contacts";parent.append(open);
+    });open.setAttribute("aria-label","Merge contacts");open.title="Merge contacts";open.append(actionImage("merge"));parent.append(open);
   }
   private scene(): void {
     const section = el("section", "lpt-scene");
@@ -747,9 +747,10 @@ export class PhoneView {
     };
     const makeSendToggle=(checked:boolean,onChange:(v:boolean)=>void):HTMLLabelElement=>{
       const lab=el("label","lpt-send-ai-toggle");
-      const cb=el("input","lpt-send-ai-check");cb.type="checkbox";cb.checked=checked;cb.setAttribute("aria-describedby","lpt-send-ai-desc");
-      cb.addEventListener("change",()=>{onChange(cb.checked);updateTokenNote();});
-      lab.append(cb,el("span","lpt-send-ai-label","Send to AI"));
+      const cb=el("input","lpt-send-ai-check lpt-sr-only");cb.type="checkbox";cb.checked=checked;cb.setAttribute("aria-describedby","lpt-send-ai-desc");
+      const pIcon=actionImage(checked?"powerOn":"powerOff");pIcon.className="lpt-power-icon";
+      cb.addEventListener("change",()=>{pIcon.src=cb.checked?ACTION_IMAGES.powerOn:ACTION_IMAGES.powerOff;onChange(cb.checked);updateTokenNote();});
+      lab.append(cb,pIcon,el("span","lpt-send-ai-label","Send to AI"));
       return lab;
     };
     editForm.querySelector<HTMLSelectElement>('[name="kind"]')?.addEventListener("change",e=>{kindTouched=true;currentKind=(e.target as HTMLSelectElement).value==="Main"?"Main":"NPC";updateTokenNote();});
@@ -801,8 +802,10 @@ export class PhoneView {
     };
     addBtn.addEventListener("click",()=>{const next=addMenu.hidden;renderMenu();addMenu.hidden=!next;addBtn.setAttribute("aria-expanded",String(next));if(next)addMenu.querySelector<HTMLButtonElement>(".lpt-add-field-option")?.focus();});
     renderDynamic();renderMenu();updateTokenNote();
-    if(actionsRow){editForm.insertBefore(dynamicBox,actionsRow);editForm.insertBefore(detailBox,actionsRow);editForm.insertBefore(tokenNote,actionsRow);editForm.insertBefore(addWrap,actionsRow);}else editForm.append(dynamicBox,detailBox,tokenNote,addWrap);
-    if(contact){const delWrap=el("div","lpt-contact-delete-wrap");this.deleteAction(delWrap,{target:"contact",name:contact.name});if(actionsRow)editForm.insertBefore(delWrap,actionsRow);else editForm.append(delWrap);}
+    const toolsRow=el("div","lpt-contact-form-tools");
+    toolsRow.append(addWrap);
+    if(contact){const delWrap=el("div","lpt-contact-delete-wrap");this.deleteAction(delWrap,{target:"contact",name:contact.name});toolsRow.append(delWrap);}
+    if(actionsRow){editForm.insertBefore(dynamicBox,actionsRow);editForm.insertBefore(detailBox,actionsRow);editForm.insertBefore(tokenNote,actionsRow);editForm.insertBefore(toolsRow,actionsRow);}else editForm.append(dynamicBox,detailBox,tokenNote,toolsRow);
     if(!contact)return;
     const form=parent.querySelector<HTMLFormElement>(".lpt-form");if(!form)return;
     const epoch=this.chatEpoch,name=contact.name,key=portraitKey(name);
@@ -1178,21 +1181,25 @@ export class PhoneView {
 
       const descId = `lpt-stat-ai-desc-${f.id}`;
       const toggle = el("label", "lpt-send-ai-toggle");
-      const cb = el("input", "lpt-send-ai-check");
+      const cb = el("input", "lpt-send-ai-check lpt-sr-only");
       cb.type = "checkbox";
       cb.checked = f.sendToAI;
       cb.setAttribute("aria-describedby", descId);
+      const pIcon = actionImage(f.sendToAI ? "powerOn" : "powerOff");
+      pIcon.className = "lpt-power-icon";
       const sr = el("span", "lpt-sr-only", "Include this in what the AI sees.");
       sr.id = descId;
       cb.addEventListener("change", () => {
         if (cb.checked && !f.sendToAI && sentCount >= STATS_MAX_SENT_FIELDS) {
           cb.checked = false;
+          pIcon.src = ACTION_IMAGES.powerOff;
           this.setError(`Up to ${STATS_MAX_SENT_FIELDS} fields can be sent to the AI. Turn off Send to AI on another field first.`);
           return;
         }
+        pIcon.src = cb.checked ? ACTION_IMAGES.powerOn : ACTION_IMAGES.powerOff;
         void this.change({ edit: { target: "stat", value: { op: "update_field", id: f.id, sendToAI: cb.checked } } });
       });
-      toggle.append(cb, el("span", "lpt-send-ai-label", "Send to AI"), sr);
+      toggle.append(cb, pIcon, el("span", "lpt-send-ai-label", "Send to AI"), sr);
 
       const ctrl = el("div", "lpt-stats-field-controls");
       const up = button("↑", "lpt-button lpt-stats-move", () => {
@@ -1320,16 +1327,27 @@ export class PhoneView {
   private calendar():void{
     const doc=this.doc!,section=el("section","lpt-calendar");this.content.append(section);
     if(!this.enabled("calendar")){this.empty("Calendar tracking is off. Turn it on in the sidebar's Phone tab.",section);return;}
-    const clock=storyClock(doc),clockText=[clock.date,clock.time].filter(Boolean).join(" · ");
-    section.append(el("p","lpt-calendar-clock lpt-help",clockText?`Story time: ${clockText}`:!doc.settings.apps.Scene||!doc.settings.enabled["scene.date"]&&!doc.settings.enabled["scene.time"]?"Scene date/time tracking is off.":"Story date and time are not established."));
+    const clock=storyClock(doc);
+    section.append(el("p","lpt-calendar-clock lpt-help",clock.date?`Story date: ${clock.date}`:!doc.settings.apps.Scene||!doc.settings.enabled["scene.date"]?"Scene date tracking is off.":"Story date is not established."));
     const header=el("div","lpt-calendar-header"),entries=doc.state.calendar??[];header.append(el("h2","lpt-section-title","Events and alarms"),el("span","lpt-counter",`${entries.length}/${CALENDAR_CAP}`),(()=>{const b=button("","lpt-add lpt-calendar-add lpt-icon-action",()=>this.calendarForm(section));b.setAttribute("aria-label","Add event");b.title="Add event";b.append(actionImage("add"));return b;})());section.append(header);
     if(!entries.length)this.empty("No events stated yet. Established plans and alarms appear here, or add one yourself.",section);
-    const list=el("div","lpt-calendar-list");for(const event of [...entries].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.at.index-a.at.index)){
+    const list=el("div","lpt-calendar-list");
+    const controls=el("details","lpt-calendar-protection lpt-calendar-controls");
+    controls.append(el("summary","lpt-calendar-protection-title","Locks and restore"));
+    for(const event of [...entries].sort((a,b)=>Number(a.completed)-Number(b.completed)||b.at.index-a.at.index)){
       const status=alarmStatus(event,clock),card=el("article",`lpt-card lpt-calendar-item${event.completed?" is-completed":""}${event.alarm?" is-alarm":""}${status==="Due in story"?" is-due":""}`);
       card.append(el("h3","lpt-card-title lpt-calendar-title",event.name));const when=el("div","lpt-calendar-when");when.append(el("span",`lpt-calendar-date${event.date?"":" is-empty"}`,event.date||"Date not stated"),el("span",`lpt-calendar-time${event.time?"":" is-empty"}`,event.time||"Time not stated"));card.append(when,el("span","lpt-calendar-status lpt-marker",status));
-      const controls=el("details","lpt-calendar-protection");controls.append(el("summary","lpt-calendar-protection-title","Locks and restore"));for(const field of CALENDAR_FIELDS)this.fieldControls(controls,{target:"calendar",name:event.name,field},field==="completed"?"Completed":field[0].toUpperCase()+field.slice(1));card.append(controls);
-      const actions=el("div","lpt-actions lpt-calendar-actions");actions.append(button(event.completed?"Mark pending":"Mark done","lpt-button lpt-calendar-complete",()=>{void this.change({edit:{target:"calendar",name:event.name,value:{completed:!event.completed}}});}),button("Edit","lpt-button lpt-calendar-edit",()=>this.calendarForm(card,event)));this.deleteAction(actions,{target:"calendar",name:event.name});card.append(actions);list.append(card);
-    }section.append(list);
+      const group=el("div","lpt-calendar-protection-group");
+      if(entries.length>1)group.append(el("p","lpt-help lpt-calendar-protection-name",event.name));
+      for(const field of CALENDAR_FIELDS)this.fieldControls(group,{target:"calendar",name:event.name,field},field==="completed"?"Completed":field[0].toUpperCase()+field.slice(1));
+      controls.append(group);
+      const doneBtn=button("","lpt-button lpt-calendar-complete lpt-icon-action",()=>{void this.change({edit:{target:"calendar",name:event.name,value:{completed:!event.completed}}});});
+      doneBtn.setAttribute("aria-label",event.completed?"Mark pending":"Mark done");doneBtn.title=event.completed?"Mark pending":"Mark done";
+      if(event.completed){const ri=el("img","lpt-action-image");ri.src=FIELD_ICONS.restore;ri.alt="";ri.draggable=false;ri.setAttribute("aria-hidden","true");doneBtn.append(ri);}else doneBtn.append(actionImage("done"));
+      const actions=el("div","lpt-actions lpt-calendar-actions");actions.append(doneBtn,button("Edit","lpt-button lpt-calendar-edit",()=>this.calendarForm(card,event)));this.deleteAction(actions,{target:"calendar",name:event.name});card.append(actions);list.append(card);
+    }
+    section.append(list);
+    if(entries.length)section.append(controls);
   }
   private calendarForm(parent:HTMLElement,event?:CalendarEvent):void{
     this.form(parent,[{key:"name",label:"Event",value:event?.name??"",required:true,max:100},{key:"date",label:"Story date or day (optional)",value:event?.date??"",max:80},{key:"time",label:"Story time (optional)",value:event?.time??"",max:80},{key:"alarm",label:"Story-time alarm",value:String(event?.alarm??false),check:true},{key:"completed",label:"Completed",value:String(event?.completed??false),check:true}],values=>{

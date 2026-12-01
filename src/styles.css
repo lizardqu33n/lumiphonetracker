@@ -4238,3 +4238,120 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/* Calendar layout: bottom-of-scroll Locks and restore, tighter header & action spacing */
+.lpt-content:has(> .lpt-calendar) {
+  display: flex;
+  flex-direction: column;
+}
+.lpt-calendar {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
+  gap: 6px;
+}
+.lpt-calendar-clock {
+  margin: 0;
+}
+.lpt-calendar-header {
+  margin: 0;
+  gap: 6px;
+}
+.lpt-calendar-actions {
+  gap: 2px;
+  align-items: center;
+}
+.lpt-calendar-actions :is(.lpt-calendar-edit, .lpt-delete):has(> img:only-child) {
+  margin-inline: -4px;
+}
+.lpt-calendar-controls {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.lpt-calendar-protection-name {
+  margin: 6px 0 2px;
+  font-weight: var(--lpt-strong-weight);
+}
+
+/* Notes: tuck + button equidistant between last note card and next section */
+.lpt-note-section {
+  margin-bottom: 4px;
+}
+.lpt-note-section .lpt-section-add-row {
+  padding: 0;
+  margin: -4px 0 -4px;
+}
+
+/* Contacts detail: transparent background on speech-bubble Message link button */
+.lpt-root .lpt-contact-link:has(> img:only-child) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Contacts Edit form: smaller field-remove icons, tighter label-to-input gap, compact tools row */
+.lpt-root .lpt-contact-field-remove:has(> img:only-child) {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 8px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.lpt-contact-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lpt-contact-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 0;
+}
+.lpt-contact-form-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0;
+}
+.lpt-contact-delete-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.lpt-add-field-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* New pixel action icons: Merge, Undo, Mark Done/Restore, Power On/Off */
+.lpt-root :is(.lpt-merge-open, .lpt-undo-button, .lpt-calendar-complete):has(> img:only-child) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: var(--lpt-action-icon-pad);
+}
+.lpt-power-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+}
+.lpt-power-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lpt-send-ai-toggle:has(.lpt-send-ai-check:focus-visible) {
+  outline: 2px solid var(--lpt-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}

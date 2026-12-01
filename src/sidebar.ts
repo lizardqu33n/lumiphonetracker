@@ -206,22 +206,26 @@ export class Sidebar {
         if (this.doc && this.actions.toggleTracking) {
             const trackWrap = node("div", "lpt-side-track-row");
             const on = this.doc.trackingEnabled !== false;
-            const row = node("label", "lpt-side-setting lpt-safety-setting");
+            const row = node("div", "lpt-side-setting lpt-safety-setting lpt-side-power-setting");
             row.dataset.setting = "trackingEnabled";
-            const input = node("input", "lpt-side-checkbox");
-            input.type = "checkbox"; input.setAttribute("role", "switch");
-            input.checked = on; input.setAttribute("aria-checked", String(on));
-            input.disabled = this.saving;
-            input.setAttribute("aria-label", "Track this chat");
-            input.addEventListener("change", () => {
-                input.setAttribute("aria-checked", String(input.checked));
-                if (origin === this.epoch && row.isConnected) void this.saveTracking(input.checked);
+            const powerBtn = node("button", "lpt-side-power-btn");
+            powerBtn.type = "button"; powerBtn.setAttribute("role", "switch");
+            powerBtn.setAttribute("aria-checked", String(on));
+            powerBtn.disabled = this.saving;
+            powerBtn.setAttribute("aria-label", on ? "Turn tracking off for this chat" : "Turn tracking on for this chat");
+            powerBtn.title = on ? "Power on — click to turn tracking off" : "Power off — click to turn tracking on";
+            const pImg = node("img", "lpt-side-power-icon");
+            pImg.src = on ? ACTION_IMAGES.powerOn : ACTION_IMAGES.powerOff;
+            pImg.alt = ""; pImg.draggable = false; pImg.setAttribute("aria-hidden", "true");
+            powerBtn.append(pImg);
+            powerBtn.addEventListener("click", () => {
+                if (origin === this.epoch && row.isConnected) void this.saveTracking(!on);
             });
             const lbl = node("span", "lpt-side-label");
             lbl.append(node("span", "lpt-side-title", on ? "Tracking: On" : "Tracking: Off"));
             const helpBox = node("p", "lpt-help-popover");
             const helpBtn = this.helpButton("Track this chat", "Turn tracking on or off for this chat. Turning it off keeps all saved data.", helpBox);
-            row.append(input, lbl, helpBtn, helpBox);
+            row.append(powerBtn, lbl, helpBtn, helpBox);
             trackWrap.append(row);
             this.root.append(trackWrap);
         }

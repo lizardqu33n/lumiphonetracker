@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import report from "../dev/ICON-CROPS.json";
 import {rgba} from "./png";
 
-test("all 72 static icons keep every nonzero-alpha pixel and have tight proportional canvases",()=>{
+test("all 77 static icons keep every nonzero-alpha pixel and have tight proportional canvases",()=>{
  let count=0;
  for(const file of report.files){
   const text=readFileSync(new URL("../src/"+file.module,import.meta.url),"utf8");
@@ -19,5 +19,5 @@ test("all 72 static icons keep every nonzero-alpha pixel and have tight proporti
    expect(alpha).toEqual(expected.alpha_histogram);expect(alpha.slice(1)).toEqual(expected.source_alpha_histogram.slice(1));expect(left&&right&&top&&bottom).toBe(true);count++;
   }
  }
- expect(count).toBe(72);expect(report.cropped_count).toBe(69);
+ expect(count).toBe(77);expect(report.cropped_count).toBe(69);
 });
