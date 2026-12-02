@@ -9908,12 +9908,50 @@ ${body}` : `[${b.title}]`);
 }
 
 // src/personal-controls.ts
+var SVG_NS = "http://www.w3.org/2000/svg";
 var el3 = (tag, cls, text) => {
   const n = document.createElement(tag);
   n.className = cls;
   if (text !== undefined)
     n.textContent = text;
   return n;
+};
+var svgIcon = (size, paths) => {
+  const s = document.createElementNS(SVG_NS, "svg");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("width", String(size));
+  s.setAttribute("height", String(size));
+  s.setAttribute("fill", "none");
+  s.setAttribute("stroke", "currentColor");
+  s.setAttribute("stroke-width", "2");
+  s.setAttribute("stroke-linecap", "round");
+  s.setAttribute("stroke-linejoin", "round");
+  s.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    s.append(p);
+  }
+  return s;
+};
+var expandIcon = () => svgIcon(18, ["M15 3h6v6", "M9 21H3v-6", "M21 3l-7 7", "M3 21l7-7"]);
+var collapseIcon = () => svgIcon(18, ["M4 14h6v6", "M20 10h-6V4", "M14 10l7-7", "M10 14l-7 7"]);
+var searchIcon = () => svgIcon(14, ["M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14", "M21 21l-4.35-4.35"]);
+var replaceIcon = () => svgIcon(14, ["M14 4h6v6", "M20 4l-6 6", "M10 20H4v-6", "M4 20l6-6", "M4 7a3 3 0 0 1 3-3h2", "M20 17a3 3 0 0 1-3 3h-2"]);
+var stripSyntaxToken = (text) => text.replaceAll(SYNTAX_TOKEN, "").replace(/^\s*\n+/, "");
+var withProtectedSyntax = (body) => {
+  const clean = stripSyntaxToken(body).trim();
+  return clean ? `${SYNTAX_TOKEN}
+
+${clean}` : SYNTAX_TOKEN;
+};
+var imgIcon = (src, cls) => {
+  const img = el3("img", cls);
+  img.src = src;
+  img.alt = "";
+  img.draggable = false;
+  img.setAttribute("aria-hidden", "true");
+  return img;
 };
 
 class PersonalControls {
@@ -9925,6 +9963,7 @@ class PersonalControls {
   templates = { main: "", helper: "" };
   doc = null;
   chat;
+  appsKey = "";
   epoch = 0;
   pending = false;
   loaded = false;
@@ -9946,12 +9985,37 @@ class PersonalControls {
     this.request = request;
     this.render();
   }
+  computeAppsKey(doc) {
+    return doc ? JSON.stringify(doc.settings.apps) : "";
+  }
+  syncAppBadges() {
+    for (const card of Array.from(this.wording.querySelectorAll(".lpt-wording-block[data-block-title]"))) {
+      const title = card.dataset.blockTitle ?? "";
+      const appOff = title !== "General" && !!this.doc && this.doc.settings.apps[title] === false;
+      card.classList.toggle("is-off", appOff);
+      const titleRow = card.querySelector(".lpt-wording-block-title-row");
+      if (!titleRow)
+        continue;
+      const existing = titleRow.querySelector(".lpt-wording-block-badge");
+      if (appOff && !existing)
+        titleRow.append(el3("span", "lpt-wording-block-badge", "Off"));
+      else if (!appOff && existing)
+        existing.remove();
+    }
+  }
   receive(doc) {
     this.doc = doc;
     const next = doc?.chatId ?? null;
-    if (this.chat === next)
+    const nextApps = this.computeAppsKey(doc);
+    if (this.chat === next) {
+      if (nextApps !== this.appsKey) {
+        this.appsKey = nextApps;
+        this.syncAppBadges();
+      }
       return;
+    }
     this.chat = next;
+    this.appsKey = nextApps;
     this.epoch++;
     this.confirm = false;
     this.preview = "";
@@ -10045,6 +10109,20 @@ class PersonalControls {
     const b = el3("button", `lpt-personal-button${cls ? ` ${cls}` : ""}`, title);
     b.type = "button";
     b.disabled = disabled || this.pending || !this.loaded;
+    b.addEventListener("click", () => {
+      if (b.isConnected && !this.pending)
+        fn();
+    });
+    parent.append(b);
+    return b;
+  }
+  iconButton(parent, label, src, fn, disabled = false, cls = "") {
+    const b = el3("button", `lpt-personal-button lpt-personal-icon-btn${cls ? ` ${cls}` : ""}`);
+    b.type = "button";
+    b.disabled = disabled || this.pending || !this.loaded;
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.append(imgIcon(src, "lpt-personal-btn-icon"));
     b.addEventListener("click", () => {
       if (b.isConnected && !this.pending)
         fn();
@@ -10206,8 +10284,9 @@ class PersonalControls {
       } else {
         for (const [index, block] of parsed.blocks.entries()) {
           const expanded = this.openBlock === block.title;
-          const appOff = block.title !== "General" && this.doc && this.doc.settings.apps[block.title] === false;
+          const appOff = block.title !== "General" && !!this.doc && this.doc.settings.apps[block.title] === false;
           const card = el3("div", `lpt-wording-block${expanded ? " is-open" : ""}${appOff ? " is-off" : ""}`);
+          card.dataset.blockTitle = block.title;
           const head = el3("div", "lpt-wording-block-head");
           const info = el3("div", "lpt-wording-block-info");
           const titleRow = el3("div", "lpt-wording-block-title-row");
@@ -10216,6 +10295,30 @@ class PersonalControls {
             titleRow.append(el3("span", "lpt-wording-block-badge", "Off"));
           const snippet = block.body.replace(/\s+/g, " ").trim();
           info.append(titleRow, el3("span", "lpt-wording-block-preview", snippet || "(Empty)"));
+          const moveBlock = (delta) => {
+            const targetIdx = index + delta;
+            if (isReadOnly || targetIdx < 0 || targetIdx >= parsed.blocks.length)
+              return;
+            const nextBlocks = [...parsed.blocks];
+            const [moved] = nextBlocks.splice(index, 1);
+            nextBlocks.splice(targetIdx, 0, moved);
+            this.text = serializeWordingBlocks(parsed.preamble, nextBlocks);
+            this.preview = "";
+            this.render();
+          };
+          const headActions = el3("div", "lpt-wording-block-actions");
+          const upBtn = el3("button", "lpt-wording-block-move", "↑");
+          upBtn.type = "button";
+          upBtn.disabled = isReadOnly || index === 0 || this.pending;
+          upBtn.setAttribute("aria-label", `Move ${block.title} up`);
+          upBtn.title = isReadOnly ? "Copy Default to reorder" : "Move up";
+          upBtn.addEventListener("click", () => moveBlock(-1));
+          const downBtn = el3("button", "lpt-wording-block-move", "↓");
+          downBtn.type = "button";
+          downBtn.disabled = isReadOnly || index === parsed.blocks.length - 1 || this.pending;
+          downBtn.setAttribute("aria-label", `Move ${block.title} down`);
+          downBtn.title = isReadOnly ? "Copy Default to reorder" : "Move down";
+          downBtn.addEventListener("click", () => moveBlock(1));
           const editBtn = el3("button", "lpt-wording-block-edit", expanded ? "Done" : "Edit");
           editBtn.type = "button";
           editBtn.setAttribute("aria-expanded", String(expanded));
@@ -10224,7 +10327,8 @@ class PersonalControls {
             this.openBlock = expanded ? null : block.title;
             this.render();
           });
-          head.append(info, editBtn);
+          headActions.append(upBtn, downBtn, editBtn);
+          head.append(info, headActions);
           card.append(head);
           if (expanded) {
             const drawer = el3("div", "lpt-wording-block-drawer");
@@ -10238,17 +10342,19 @@ class PersonalControls {
             area.disabled = this.pending;
             area.setAttribute("aria-label", `${block.title} wording`);
             const syncBlock = (val) => {
-              area.value = val;
-              const nextBlocks = parsed.blocks.map((b, i) => i === index ? { ...b, body: val } : b);
+              const clean = stripSyntaxToken(val);
+              area.value = clean;
+              const nextBlocks = parsed.blocks.map((b, i) => i === index ? { ...b, body: clean } : b);
               this.text = serializeWordingBlocks(parsed.preamble, nextBlocks);
               this.preview = "";
-              info.querySelector(".lpt-wording-block-preview").textContent = val.replace(/\s+/g, " ").trim() || "(Empty)";
+              info.querySelector(".lpt-wording-block-preview").textContent = clean.replace(/\s+/g, " ").trim() || "(Empty)";
             };
             area.addEventListener("input", () => syncBlock(area.value));
-            const expandBtn = el3("button", "lpt-wording-expand", "⤢");
+            const expandBtn = el3("button", "lpt-wording-expand");
             expandBtn.type = "button";
             expandBtn.setAttribute("aria-label", `Expand ${block.title} editor`);
             expandBtn.title = "Expand editor";
+            expandBtn.append(expandIcon());
             expandBtn.addEventListener("click", () => this.openExpandedEditor(block.title, area.value, 3500, isReadOnly, syncBlock));
             wrap.append(area, expandBtn);
             drawer.append(wrap);
@@ -10272,45 +10378,47 @@ class PersonalControls {
       this.wording.append(list, note);
     } else {
       if (isReadOnly)
-        this.wording.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default to edit. Keep [[phone_syntax]] for the protected format."));
+        this.wording.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default to edit."));
       const fullWrap = el3("div", "lpt-wording-editor-wrap");
       const editor = el3("textarea", "lpt-wording-editor");
-      editor.value = this.text;
-      editor.maxLength = 4000;
+      editor.value = stripSyntaxToken(this.text);
+      editor.maxLength = 3950;
       editor.readOnly = isReadOnly;
       editor.disabled = this.pending;
       editor.setAttribute("aria-label", "Wording text");
       const syncFull = (val) => {
-        editor.value = val;
-        this.text = val;
+        const clean = stripSyntaxToken(val);
+        if (editor.value !== clean)
+          editor.value = clean;
+        this.text = withProtectedSyntax(clean);
         this.preview = "";
-        this.note = this.text.includes(SYNTAX_TOKEN) ? "" : "Generated syntax will be appended: [[phone_syntax]] is missing.";
-        note.textContent = this.note;
+        this.note = "";
+        note.textContent = "";
       };
       editor.addEventListener("input", () => syncFull(editor.value));
-      const expandFull = el3("button", "lpt-wording-expand", "⤢");
+      const expandFull = el3("button", "lpt-wording-expand");
       expandFull.type = "button";
       expandFull.setAttribute("aria-label", "Expand full prompt editor");
       expandFull.title = "Expand editor";
-      expandFull.addEventListener("click", () => this.openExpandedEditor("Full prompt", editor.value, 4000, isReadOnly, syncFull));
+      expandFull.append(expandIcon());
+      expandFull.addEventListener("click", () => this.openExpandedEditor("Full prompt", editor.value, 3950, isReadOnly, syncFull));
       fullWrap.append(editor, expandFull);
       this.wording.append(fullWrap, note);
     }
-    const buttons = el3("div", "lpt-personal-row");
+    const buttons = el3("div", "lpt-personal-row lpt-wording-actions");
     this.wording.append(buttons);
-    this.button(buttons, "Save wording", () => void this.run({ kind: "wording_save", target: this.target, ...!this.copy ? { id: this.choice } : {}, name: this.title, text: this.text }), isReadOnly);
-    this.button(buttons, "Delete wording", () => void this.run({ kind: "wording_delete", target: this.target, id: this.choice }), this.copy || this.choice === "default", "is-subtle");
-    this.button(buttons, "Reset to default", () => void this.run({ kind: "wording_select", target: this.target, id: "default" }), false, "is-subtle");
-    this.button(buttons, "Preview", () => void this.run({ kind: "preview", target: this.target, ...this.copy || this.choice !== "default" ? { text: this.text } : {} }), !this.doc);
+    this.button(buttons, "Save", () => void this.run({ kind: "wording_save", target: this.target, ...!this.copy ? { id: this.choice } : {}, name: this.title, text: withProtectedSyntax(this.text) }), isReadOnly);
+    this.button(buttons, "Preview", () => void this.run({ kind: "preview", target: this.target, ...this.copy || this.choice !== "default" ? { text: withProtectedSyntax(this.text) } : {} }), !this.doc);
+    this.iconButton(buttons, "Reset to default", FIELD_ICONS.restore, () => void this.run({ kind: "wording_select", target: this.target, id: "default" }), false, "is-subtle");
+    this.iconButton(buttons, "Delete wording", ACTION_IMAGES.remove, () => void this.run({ kind: "wording_delete", target: this.target, id: this.choice }), this.copy || this.choice === "default", "is-subtle");
     this.wording.append(el3("p", "lpt-wording-count", this.count));
     const pre = el3("pre", "lpt-wording-preview", this.preview);
     pre.hidden = !this.preview;
     this.wording.append(pre, el3("p", "lpt-personal-status", this.error));
   }
   openExpandedEditor(title, value, maxLength, readOnly, onChange) {
-    const host = this.wording.closest(".lpt-sidebar") ?? document.body;
-    host.querySelector(".lpt-wording-modal-backdrop")?.remove();
-    const backdrop = el3("div", "lpt-wording-modal-backdrop");
+    document.body.querySelector(".lpt-wording-modal-backdrop")?.remove();
+    const backdrop = el3("div", "lpt-wording-modal-backdrop lpt-sidebar");
     const modal = el3("div", "lpt-wording-modal");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
@@ -10321,31 +10429,208 @@ class PersonalControls {
       backdrop.remove();
       document.removeEventListener("keydown", onKey);
     };
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
-    };
-    const done = el3("button", "lpt-wording-modal-close", "Done");
-    done.type = "button";
-    done.addEventListener("click", close);
-    head.append(done);
+    const closeBtn = el3("button", "lpt-wording-modal-close");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close expanded editor");
+    closeBtn.title = "Close";
+    closeBtn.append(collapseIcon());
+    closeBtn.addEventListener("click", close);
+    head.append(closeBtn);
+    const toolbar = el3("div", "lpt-wording-modal-toolbar");
+    const findBtn = el3("button", "lpt-wording-tool-btn");
+    findBtn.type = "button";
+    findBtn.append(searchIcon(), el3("span", "", "Find"));
+    const replaceBtn = el3("button", "lpt-wording-tool-btn");
+    replaceBtn.type = "button";
+    replaceBtn.append(replaceIcon(), el3("span", "", "Find & Replace"));
+    toolbar.append(findBtn, replaceBtn);
+    const findPanel = el3("div", "lpt-wording-find-panel");
+    findPanel.hidden = true;
+    const findRow = el3("div", "lpt-wording-find-row");
+    const findInput = el3("input", "lpt-wording-find-input");
+    findInput.type = "text";
+    findInput.placeholder = "Find...";
+    findInput.setAttribute("aria-label", "Find text");
+    const matchCount = el3("span", "lpt-wording-find-count", "");
+    const caseBtn = el3("button", "lpt-wording-find-mini", "Aa");
+    caseBtn.type = "button";
+    caseBtn.title = "Match case";
+    caseBtn.setAttribute("aria-label", "Match case");
+    caseBtn.setAttribute("aria-pressed", "false");
+    const prevBtn = el3("button", "lpt-wording-find-mini", "↑");
+    prevBtn.type = "button";
+    prevBtn.title = "Previous match";
+    prevBtn.setAttribute("aria-label", "Previous match");
+    const nextBtn = el3("button", "lpt-wording-find-mini", "↓");
+    nextBtn.type = "button";
+    nextBtn.title = "Next match";
+    nextBtn.setAttribute("aria-label", "Next match");
+    const closeFind = el3("button", "lpt-wording-find-mini", "×");
+    closeFind.type = "button";
+    closeFind.title = "Close find";
+    closeFind.setAttribute("aria-label", "Close find");
+    findRow.append(findInput, matchCount, caseBtn, prevBtn, nextBtn, closeFind);
+    const replaceRow = el3("div", "lpt-wording-find-row lpt-wording-replace-row");
+    replaceRow.hidden = true;
+    const replaceInput = el3("input", "lpt-wording-find-input");
+    replaceInput.type = "text";
+    replaceInput.placeholder = readOnly ? "Read-only (Copy Default to replace)" : "Replace with...";
+    replaceInput.disabled = readOnly;
+    replaceInput.setAttribute("aria-label", "Replace text");
+    const doReplace = el3("button", "lpt-wording-find-action", "Replace");
+    doReplace.type = "button";
+    doReplace.disabled = readOnly;
+    const doReplaceAll = el3("button", "lpt-wording-find-action", "All");
+    doReplaceAll.type = "button";
+    doReplaceAll.disabled = readOnly;
+    doReplaceAll.title = "Replace all";
+    replaceRow.append(replaceInput, doReplace, doReplaceAll);
+    findPanel.append(findRow, replaceRow);
     const area = el3("textarea", "lpt-wording-modal-area");
     area.value = value;
     area.maxLength = maxLength;
     area.readOnly = readOnly;
     area.disabled = this.pending;
     area.setAttribute("aria-label", `${title} wording`);
-    area.addEventListener("input", () => onChange(area.value));
-    modal.append(head, area);
+    let caseSensitive = false;
+    let matches = [];
+    let activeIndex = -1;
+    let findMode = "off";
+    const recomputeMatches = (selectNearest = false) => {
+      const q = findInput.value;
+      matches = [];
+      if (q) {
+        const hay = caseSensitive ? area.value : area.value.toLowerCase();
+        const needle = caseSensitive ? q : q.toLowerCase();
+        let pos = 0;
+        while (pos <= hay.length) {
+          const idx = hay.indexOf(needle, pos);
+          if (idx < 0)
+            break;
+          matches.push({ start: idx, end: idx + q.length });
+          pos = idx + Math.max(1, q.length);
+        }
+      }
+      if (!matches.length) {
+        activeIndex = -1;
+        matchCount.textContent = q ? "0" : "";
+        return;
+      }
+      if (selectNearest) {
+        const cursor = area.selectionStart;
+        const found = matches.findIndex((m) => m.start >= cursor);
+        activeIndex = found >= 0 ? found : 0;
+      } else if (activeIndex < 0 || activeIndex >= matches.length) {
+        activeIndex = 0;
+      }
+      matchCount.textContent = `${activeIndex + 1}/${matches.length}`;
+    };
+    const focusMatch = (idx) => {
+      if (!matches.length)
+        return;
+      activeIndex = (idx + matches.length) % matches.length;
+      const m = matches[activeIndex];
+      area.focus();
+      area.setSelectionRange(m.start, m.end);
+      matchCount.textContent = `${activeIndex + 1}/${matches.length}`;
+    };
+    const setFindMode = (mode) => {
+      findMode = mode;
+      findPanel.hidden = mode === "off";
+      replaceRow.hidden = mode !== "replace";
+      findBtn.classList.toggle("is-active", mode === "find");
+      replaceBtn.classList.toggle("is-active", mode === "replace");
+      if (mode !== "off") {
+        recomputeMatches(true);
+        findInput.focus();
+        findInput.select();
+      } else
+        area.focus();
+    };
+    findBtn.addEventListener("click", () => setFindMode(findMode === "find" ? "off" : "find"));
+    replaceBtn.addEventListener("click", () => setFindMode(findMode === "replace" ? "off" : "replace"));
+    closeFind.addEventListener("click", () => setFindMode("off"));
+    caseBtn.addEventListener("click", () => {
+      caseSensitive = !caseSensitive;
+      caseBtn.classList.toggle("is-active", caseSensitive);
+      caseBtn.setAttribute("aria-pressed", String(caseSensitive));
+      recomputeMatches(true);
+    });
+    findInput.addEventListener("input", () => recomputeMatches(true));
+    findInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        focusMatch(e.shiftKey ? activeIndex - 1 : activeIndex + 1);
+      }
+    });
+    prevBtn.addEventListener("click", () => focusMatch(activeIndex - 1));
+    nextBtn.addEventListener("click", () => focusMatch(activeIndex + 1));
+    const applyEdit = (nextVal) => {
+      const clean = stripSyntaxToken(nextVal).slice(0, maxLength);
+      area.value = clean;
+      onChange(clean);
+      recomputeMatches(false);
+    };
+    doReplace.addEventListener("click", () => {
+      if (readOnly || !matches.length)
+        return;
+      if (activeIndex < 0)
+        activeIndex = 0;
+      const m = matches[activeIndex];
+      const rep = stripSyntaxToken(replaceInput.value);
+      const nextVal = area.value.slice(0, m.start) + rep + area.value.slice(m.end);
+      applyEdit(nextVal);
+      const nextStart = m.start + rep.length;
+      const nextMatch = matches.findIndex((item) => item.start >= nextStart);
+      if (matches.length)
+        focusMatch(nextMatch >= 0 ? nextMatch : 0);
+    });
+    doReplaceAll.addEventListener("click", () => {
+      if (readOnly || !matches.length)
+        return;
+      const rep = stripSyntaxToken(replaceInput.value);
+      let out = "";
+      let last = 0;
+      for (const m of matches) {
+        out += area.value.slice(last, m.start) + rep;
+        last = m.end;
+      }
+      out += area.value.slice(last);
+      applyEdit(out);
+    });
+    area.addEventListener("input", () => {
+      const clean = stripSyntaxToken(area.value);
+      if (area.value !== clean)
+        area.value = clean;
+      onChange(clean);
+      if (findMode !== "off")
+        recomputeMatches(false);
+    });
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        if (findMode !== "off")
+          setFindMode("off");
+        else
+          close();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        e.stopPropagation();
+        setFindMode("find");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        e.stopPropagation();
+        setFindMode("replace");
+      }
+    };
+    modal.append(head, toolbar, findPanel, area);
     backdrop.append(modal);
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop)
         close();
     });
     document.addEventListener("keydown", onKey);
-    host.append(backdrop);
+    document.body.append(backdrop);
     area.focus();
   }
 }
@@ -11776,112 +12061,324 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   image-rendering: pixelated;
 }
 
-/* Wording textarea expand button & full-screen modal editor */
+/* Wording textarea expand button, block reorder, compact action buttons, & Lumiverse-style full-screen modal editor */
+.lpt-personal-button,
+.lpt-setup-button {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.lpt-personal-row.lpt-wording-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.lpt-personal-icon-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.lpt-personal-btn-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.lpt-wording-block-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.lpt-wording-block-move {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-bg);
+  color: var(--lpt-side-text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lpt-wording-block-move:hover:not(:disabled) {
+  background: var(--lpt-side-hover);
+  border-color: var(--lpt-side-btn-bg);
+}
+.lpt-wording-block-move:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.lpt-wording-block-edit {
+  min-height: 26px;
+  padding: 2px 8px;
+}
 .lpt-wording-editor-wrap {
   position: relative;
 }
 .lpt-wording-editor-wrap > textarea {
-  padding-right: 38px;
+  padding-right: 44px;
 }
 .lpt-wording-expand {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
   padding: 0;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 5px;
-  border: 1px solid var(--lpt-side-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--lpt-side-border-strong);
   background: var(--lpt-side-surface);
   color: var(--lpt-side-text);
-  font-size: 14px;
   line-height: 1;
   cursor: pointer;
   z-index: 2;
 }
 .lpt-wording-expand:hover {
-  border-color: var(--lpt-side-border-strong);
+  border-color: var(--lpt-side-btn-bg);
   background: var(--lpt-side-hover);
+}
+.lpt-wording-expand svg,
+.lpt-wording-modal-close svg,
+.lpt-wording-tool-btn svg {
+  display: block;
+  flex: none;
 }
 .lpt-wording-modal-backdrop {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100vw;
   z-index: 2147483000;
-  background: var(--lumiverse-modal-backdrop, rgba(0, 0, 0, 0.72));
+  background: var(--lumiverse-modal-backdrop, rgba(0, 0, 0, 0.78));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 0;
   box-sizing: border-box;
+  overflow: hidden;
 }
 .lpt-wording-modal {
-  width: min(680px, 100%);
-  height: min(85vh, 720px);
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
   box-sizing: border-box;
-  border-radius: 10px;
-  border: 1.5px solid var(--lpt-side-border-strong);
   background: var(--lpt-side-bg);
   color: var(--lpt-side-text);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+@media (min-width: 720px) {
+  .lpt-wording-modal-backdrop {
+    padding: 16px;
+  }
+  .lpt-wording-modal {
+    width: min(720px, 100%);
+    height: min(86vh, 760px);
+    border-radius: 10px;
+    border: 1.5px solid var(--lpt-side-border-strong);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  }
 }
 .lpt-wording-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 10px 12px 6px;
+  flex: none;
 }
 .lpt-wording-modal-title {
   font-weight: 700;
   font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .lpt-wording-modal-close {
-  padding: 4px 10px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-text);
+  cursor: pointer;
+  flex: none;
+}
+.lpt-wording-modal-close:hover {
+  background: var(--lpt-side-hover);
+  border-color: var(--lpt-side-btn-bg);
+}
+.lpt-wording-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 8px;
+  border-bottom: 1px solid var(--lpt-side-border);
+  flex: none;
+}
+.lpt-wording-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  color: var(--lpt-side-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.lpt-wording-tool-btn:hover {
+  color: var(--lpt-side-text);
+  border-color: var(--lpt-side-border-strong);
+  background: var(--lpt-side-hover);
+}
+.lpt-wording-tool-btn.is-active {
+  color: var(--lpt-side-btn-text);
+  background: var(--lpt-side-btn-bg);
+  border-color: var(--lpt-side-outline);
+}
+.lpt-wording-find-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lpt-side-border);
+  background: var(--lpt-side-surface);
+  flex: none;
+}
+.lpt-wording-find-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.lpt-wording-find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 3px 7px;
   border-radius: 5px;
   border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-bg);
+  color: var(--lpt-side-text);
+  font-size: 12.5px;
+}
+.lpt-wording-find-count {
+  font-size: 11px;
+  color: var(--lpt-side-muted);
+  min-width: 28px;
+  text-align: center;
+  flex: none;
+}
+.lpt-wording-find-mini {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-border-strong);
+  background: var(--lpt-side-bg);
+  color: var(--lpt-side-text);
+  font-size: 11.5px;
+  cursor: pointer;
+  flex: none;
+}
+.lpt-wording-find-mini.is-active {
   background: var(--lpt-side-btn-bg);
   color: var(--lpt-side-btn-text);
-  font-weight: 700;
+  border-color: var(--lpt-side-outline);
+}
+.lpt-wording-find-action {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--lpt-side-outline);
+  background: var(--lpt-side-btn-bg);
+  color: var(--lpt-side-btn-text);
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
+  flex: none;
 }
 .lpt-wording-modal-area {
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
   box-sizing: border-box;
-  padding: 10px;
-  border-radius: 6px;
-  border: 1px solid var(--lpt-side-border);
-  background: var(--lpt-side-surface);
+  padding: 12px;
+  border: 0;
+  background: var(--lpt-side-bg);
   color: var(--lpt-side-text);
   font: inherit;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   resize: none;
+  outline: none;
 }
 .lpt-side-track-row {
-  margin: 4px 0 8px;
+  margin: 4px 0 6px;
 }
 
 /* Sidebar Power On / Power Off tracking toggle */
+.lpt-side-power-setting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 0;
+}
+.lpt-side-power-setting .lpt-help-popover {
+  grid-column: 1 / -1;
+}
 .lpt-side-power-btn {
   box-sizing: border-box;
-  width: var(--lpt-side-icon-btn-size);
-  height: var(--lpt-side-icon-btn-size);
-  min-width: var(--lpt-side-icon-btn-size);
-  min-height: var(--lpt-side-icon-btn-size);
-  padding: 10px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 2px;
   display: inline-grid;
   place-items: center;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   flex: none;
 }

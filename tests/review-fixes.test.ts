@@ -3,7 +3,7 @@ import { emptyDocument, defaults } from "../src/model";
 import { emptyContactInfo } from "../src/contact-info";
 import { replay } from "../src/engine";
 import { trimPhoneHistory } from "../src/retention";
-import { defaultWordingTemplate, rulesMacro } from "../src/phone-macros";
+import { defaultWordingTemplate, formatMacro, rulesMacro } from "../src/phone-macros";
 import { parseExpanded } from "../src/schema";
 import { PhoneStore } from "../src/phone-store";
 
@@ -78,4 +78,23 @@ test("Notes instructions survive Contacts being removed from a custom wording",(
  const d=emptyDocument("wording-regression");d.trackingEnabled=true;
  const wording=defaultWordingTemplate(d);d.settings.apps.Contacts=false;
  const text=rulesMacro(d,wording);expect(text).toContain("Notes tracks key story memory");expect(text).not.toContain("Contacts tracks named or recurring characters");
+});
+
+test("reordering wording blocks changes section order in formatMacro and rulesMacro", () => {
+  const doc = emptyDocument("c-order");
+  doc.settings.apps.Calendar = true;
+  doc.settings.enabled.calendar = true;
+  const base = defaultWordingTemplate(doc);
+  const parsed = parseWordingBlocks(base);
+  const calIdx = parsed.blocks.findIndex(b => b.title === "Calendar");
+  const sceneIdx = parsed.blocks.findIndex(b => b.title === "Scene");
+  expect(calIdx).toBeGreaterThan(sceneIdx);
+  const reordered = [...parsed.blocks];
+  const [cal] = reordered.splice(calIdx, 1);
+  reordered.splice(sceneIdx, 0, cal);
+  const custom = serializeWordingBlocks(parsed.preamble, reordered);
+  const rendered = formatMacro(doc, custom);
+  expect(rendered.indexOf("Calendar tracks")).toBeGreaterThan(-1);
+  expect(rendered.indexOf("Scene tracks")).toBeGreaterThan(-1);
+  expect(rendered.indexOf("Calendar tracks")).toBeLessThan(rendered.indexOf("Scene tracks"));
 });
