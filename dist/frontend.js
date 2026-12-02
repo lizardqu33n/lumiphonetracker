@@ -1086,6 +1086,26 @@ var DND_STARTER_SPEC = [
   { label: "Wisdom", kind: "number", min: 1, max: 20, start: 10 },
   { label: "Charisma", kind: "number", min: 1, max: 20, start: 10 }
 ];
+var ROMANCE_STARTER_SPEC = [
+  { label: "Affection", kind: "number", min: 0, max: 100, start: 20 },
+  { label: "Trust", kind: "number", min: 0, max: 100, start: 25 },
+  { label: "Tension", kind: "number", min: 0, max: 100, start: 10 },
+  { label: "Chemistry", kind: "number", min: 0, max: 100, start: 25 },
+  { label: "Comfort", kind: "number", min: 0, max: 100, start: 30 }
+];
+var SURVIVAL_STARTER_SPEC = [
+  { label: "Health", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Hunger", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Thirst", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Stamina", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Warmth", kind: "number", min: 0, max: 100, start: 80 },
+  { label: "Morale", kind: "number", min: 0, max: 100, start: 75 }
+];
+var STATS_STARTERS = [
+  { id: "dnd", name: "D&D-style", fields: DND_STARTER_SPEC },
+  { id: "romance", name: "Visual novel / Romance", fields: ROMANCE_STARTER_SPEC },
+  { id: "survival", name: "Survival", fields: SURVIVAL_STARTER_SPEC }
+];
 function formatStatsContinuity(stats) {
   if (!stats)
     return "";
@@ -1234,6 +1254,134 @@ function phoneCounts(doc, reads) {
   if (apps.Calendar && enabled.calendar)
     result.alarms = dueEvents(doc).length;
   return result;
+}
+
+// src/personal-settings.ts
+var SYNTAX_TOKEN = "[[phone_syntax]]";
+var emptyPersonal = () => ({ autoStartNewChats: false, autoStartSince: 0, revision: 0, presets: [], statsPresets: [], wordings: { main: [], helper: [] }, selected: { main: "default", helper: "default" } });
+function validateStatsPresetFields(value) {
+  if (!Array.isArray(value) || !value.length || value.length > STATS_MAX_FIELDS)
+    throw Error("Add at least one stat field first.");
+  const seen = new Set;
+  const out = [];
+  for (const raw of value) {
+    if (!isRecord(raw) || raw.kind !== "number" && raw.kind !== "text")
+      throw Error("Invalid stat field.");
+    const label = typeof raw.label === "string" ? raw.label.trim().replace(/\s+/g, " ") : "";
+    if (!label || label.length > 24 || /[\r\n<>|:]/.test(label))
+      throw Error("Invalid stat field label.");
+    const key = label.toLowerCase();
+    if (seen.has(key))
+      continue;
+    seen.add(key);
+    const sendToAI = typeof raw.sendToAI === "boolean" ? raw.sendToAI : undefined;
+    if (raw.kind === "number") {
+      const min = typeof raw.min === "number" && Number.isFinite(raw.min) ? Math.trunc(raw.min) : STATS_DEFAULT_MIN;
+      const max = typeof raw.max === "number" && Number.isFinite(raw.max) ? Math.trunc(raw.max) : STATS_DEFAULT_MAX;
+      if (min > max)
+        throw Error("Stat min cannot exceed max.");
+      const start = typeof raw.start === "number" && Number.isFinite(raw.start) ? Math.trunc(raw.start) : Math.max(min, Math.min(max, STATS_DEFAULT_START));
+      if (start < min || start > max)
+        throw Error("Stat start must be between min and max.");
+      out.push({ label, kind: "number", min, max, start, ...sendToAI !== undefined ? { sendToAI } : {} });
+    } else
+      out.push({ label, kind: "text", ...sendToAI !== undefined ? { sendToAI } : {} });
+  }
+  if (!out.length)
+    throw Error("Add at least one stat field first.");
+  return out;
+}
+var presetSnapshot = (s) => ({ apps: { ...s.apps }, enabled: { ...s.enabled }, notesPerSection: s.notesPerSection, logLines: s.logLines, keepTrackers: s.keepTrackers, keepTexts: s.keepTexts, aiPlayerTexts: s.aiPlayerTexts, allowAIUserEdits: s.allowAIUserEdits });
+function validatePreset(value) {
+  const required = ["apps", "enabled", "notesPerSection", "logLines", "keepTrackers", "keepTexts"], optional = ["aiPlayerTexts", "allowAIUserEdits"];
+  if (!isRecord(value) || required.some((k) => !Object.hasOwn(value, k)) || Object.keys(value).some((k) => ![...required, ...optional].includes(k)) || optional.some((k) => Object.hasOwn(value, k) && typeof value[k] !== "boolean"))
+    throw Error("Invalid preset");
+  const { apps, enabled } = value;
+  if (!isRecord(apps) || ALL_APPS.some((k) => typeof apps[k] !== "boolean" && !((k === "Calendar" || k === "Stats") && apps[k] === undefined)) || !isRecord(enabled) || SWITCHES.some((k) => typeof enabled[k] !== "boolean" && !(enabled[k] === undefined && [...WEATHER_EXTRAS, "weather.temperature", "calendar", "stats"].includes(k))))
+    throw Error("Invalid preset");
+  const settings = presetSnapshot(readSettings(value));
+  for (const key of ["aiPlayerTexts", "allowAIUserEdits"])
+    if (!Object.hasOwn(value, key))
+      delete settings[key];
+  return settings;
+}
+function builtInPresets() {
+  const minimal = defaults();
+  for (const app of ALL_APPS)
+    minimal.apps[app] = ["Scene", "Weather", "Messages"].includes(app);
+  return [{ id: "default", name: "Default", settings: presetSnapshot(defaults()) }, { id: "minimal", name: "Minimal", settings: presetSnapshot(minimal) }];
+}
+function name(value) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\r\n<>]/.test(value))
+    throw Error("Use a name of 1 to 40 characters.");
+  return value.trim();
+}
+var validWording = (value) => typeof value === "string" && !!value.trim() && value.length <= 4000;
+function readPersonal(value, warn = () => {}) {
+  const out = emptyPersonal();
+  if (!isRecord(value))
+    return out;
+  out.autoStartNewChats = value.autoStartNewChats === true;
+  out.autoStartSince = typeof value.autoStartSince === "number" && Number.isFinite(value.autoStartSince) ? Math.max(0, value.autoStartSince) : 0;
+  out.revision = Number.isSafeInteger(value.revision) && Number(value.revision) >= 0 ? Number(value.revision) : 0;
+  if (Array.isArray(value.presets))
+    for (const p of value.presets.slice(0, 20))
+      try {
+        if (!isRecord(p) || typeof p.id !== "string" || ["default", "minimal"].includes(p.id) || out.presets.some((x) => x.id === p.id))
+          throw Error();
+        out.presets.push({ id: p.id, name: name(p.name), settings: validatePreset(p.settings) });
+      } catch {
+        warn("Lumi Phone Tracker: invalid saved preset ignored.");
+      }
+  if (Array.isArray(value.statsPresets))
+    for (const sp of value.statsPresets.slice(0, 20))
+      try {
+        if (!isRecord(sp) || typeof sp.id !== "string" || ["dnd", "romance", "survival"].includes(sp.id) || out.statsPresets.some((x) => x.id === sp.id))
+          throw Error();
+        out.statsPresets.push({ id: sp.id, name: name(sp.name), fields: validateStatsPresetFields(sp.fields) });
+      } catch {
+        warn("Lumi Phone Tracker: invalid saved stats preset ignored.");
+      }
+  for (const t of ["main", "helper"]) {
+    if (isRecord(value.wordings) && Array.isArray(value.wordings[t]))
+      for (const w of value.wordings[t].slice(0, 10)) {
+        if (!isRecord(w) || typeof w.id !== "string" || w.id === "default" || out.wordings[t].some((x) => x.id === w.id))
+          continue;
+        try {
+          out.wordings[t].push({ id: w.id, name: name(w.name), text: validWording(w.text) ? w.text : "" });
+        } catch {
+          continue;
+        }
+      }
+    const selected = isRecord(value.selected) ? value.selected[t] : undefined;
+    if (typeof selected === "string" && out.wordings[t].some((w) => w.id === selected))
+      out.selected[t] = selected;
+    if (out.selected[t] !== "default" && !validWording(out.wordings[t].find((w) => w.id === out.selected[t])?.text)) {
+      out.selected[t] = "default";
+      warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
+    }
+  }
+  return out;
+}
+function profileChanges(current, profile) {
+  const changes = [];
+  for (const app of ALL_APPS)
+    if (current.apps[app] !== profile.apps[app])
+      changes.push(`${profile.apps[app] ? "Adds" : "Hides"} ${app}`);
+  const labels = { present: "Who is present", physical: "Physical status", position: "Position", roles: "Roles", attire: "Attire", thoughts: "Inner thoughts", items: "Key items", people: "People", misc: "Misc", keepTrackers: "Tracker retention", keepTexts: "Recent texts", notesPerSection: "Notes per section", logLines: "AI log lines" };
+  for (const key of SWITCHES)
+    if (current.enabled[key] !== profile.enabled[key]) {
+      const [app, field] = key.split(".");
+      changes.push(`${profile.enabled[key] ? "Enables" : "Disables"} ${labels[field ?? app] ?? (field ?? app).charAt(0).toUpperCase() + (field ?? app).slice(1)}${field ? ` (${app.charAt(0).toUpperCase() + app.slice(1)})` : ""}`);
+    }
+  for (const key of ["notesPerSection", "logLines", "keepTrackers", "keepTexts"])
+    if (current[key] !== profile[key])
+      changes.push(`${labels[key]}: ${profile[key]}`);
+  if (profile.aiPlayerTexts !== undefined && current.aiPlayerTexts !== profile.aiPlayerTexts)
+    changes.push(profile.aiPlayerTexts ? "Allows AI-written texts, calls and emails for your character" : "Stops AI writing for your character");
+  if (profile.allowAIUserEdits !== undefined && current.allowAIUserEdits !== profile.allowAIUserEdits)
+    changes.push(profile.allowAIUserEdits ? "Allows AI changes to fields you edited" : "Protects your edited fields");
+  return changes;
 }
 
 // src/phone-keyboard.ts
@@ -1955,7 +2103,16 @@ class PhoneView {
   pendingThreadScroll = false;
   viewportFit = () => this.measure();
   selectedContact = null;
+  openNoteSections = new Set;
   openStatChars = new Set;
+  statsPresets = [];
+  statsPresetRev = 0;
+  statsPresetsLoaded = false;
+  statsPresetChoice = "dnd";
+  statsPresetName = "";
+  statsPresetStatus = "";
+  statsPresetBusy = false;
+  openStatsPresets = false;
   openStatFields = false;
   dismissedUndoRev = null;
   statSeq = 0;
@@ -3741,6 +3898,15 @@ class PhoneView {
       shown = true;
       const group = el("details", "lpt-section lpt-note-section");
       group.dataset.section = key;
+      group.open = this.openNoteSections.has(key);
+      group.addEventListener("toggle", () => {
+        if (!group.isConnected)
+          return;
+        if (group.open)
+          this.openNoteSections.add(key);
+        else
+          this.openNoteSections.delete(key);
+      });
       const summary = el("summary", "lpt-summary lpt-section-header");
       const count = this.doc.state.notes[key].filter((n) => !n.resolved).length;
       summary.append(el("span", "lpt-section-title", SECTION_NAMES[key]), el("span", "lpt-counter", `${count}/${this.doc.settings.notesPerSection}`));
@@ -3754,6 +3920,7 @@ class PhoneView {
       const addRow = el("div", "lpt-section-add-row");
       const add = button("+ Add", "lpt-add", () => {
         group.open = true;
+        this.openNoteSections.add(key);
         this.noteForm(body, key);
       });
       addRow.append(add);
@@ -3901,15 +4068,11 @@ class PhoneView {
     const tokenNote = el("p", "lpt-send-ai-note lpt-stats-token-note lpt-help", tokenEst > 0 ? `Stats adds about ${tokenEst} tokens per reply` : "Stats adds 0 tokens per reply (no sent stats yet)");
     head.append(tokenNote);
     section.append(head);
+    this.ensureStatsPresets();
     if (!activeFields.length) {
       const starterBox = el("div", "lpt-card lpt-stats-starter");
-      starterBox.append(el("p", "lpt-help", "Choose a starting sheet for this chat. You can add, rename, reorder, or remove fields anytime."));
-      const starterActions = el("div", "lpt-actions lpt-stats-starter-actions");
-      starterActions.append(button("Use D&D-style starter", "lpt-button lpt-stats-starter-btn", () => {
-        const fields = DND_STARTER_SPEC.map((f, i) => ({ id: this.nextStatId(`dnd${i}`), ...f }));
-        this.change({ edit: { target: "stat", value: { op: "apply_starter", preset: "dnd", fields } } });
-      }), button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section)));
-      starterBox.append(starterActions);
+      starterBox.append(el("p", "lpt-help", "Choose a starter or saved preset, or add fields manually."));
+      this.appendStatsStarterRow(starterBox, true, section);
       section.append(starterBox);
     }
     const charSection = el("div", "lpt-stats-chars");
@@ -3967,7 +4130,7 @@ class PhoneView {
               const max = field.max ?? STATS_DEFAULT_MAX;
               const current = typeof cell?.value === "number" ? cell.value : field.start ?? STATS_DEFAULT_START;
               const stepper = el("div", "lpt-stats-stepper");
-              const dec = button("−", "lpt-button lpt-stats-step", () => {
+              const dec = button("↓", "lpt-button lpt-stats-step", () => {
                 if (current <= min)
                   return;
                 this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current - 1 } } });
@@ -3983,7 +4146,7 @@ class PhoneView {
                 });
               });
               valBtn.setAttribute("aria-label", `Edit ${field.label} for ${ch.name}`);
-              const inc = button("+", "lpt-button lpt-stats-step", () => {
+              const inc = button("↑", "lpt-button lpt-stats-step", () => {
                 if (current >= max)
                   return;
                 this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current + 1 } } });
@@ -4092,6 +4255,146 @@ class PhoneView {
     fBody.append(addRow);
     fieldsDetails.append(fSummary, fBody);
     section.append(fieldsDetails);
+    if (this.actions.personal) {
+      const presetDetails = el("details", "lpt-card lpt-note lpt-stats-presets");
+      presetDetails.open = this.openStatsPresets;
+      presetDetails.addEventListener("toggle", () => {
+        if (presetDetails.isConnected)
+          this.openStatsPresets = presetDetails.open;
+      });
+      const pSummary = el("summary", "lpt-summary lpt-stats-fields-summary");
+      pSummary.append(el("span", "lpt-section-title", "Sheet presets"), el("span", "lpt-counter", `${this.statsPresets.length}/20`));
+      const pBody = el("div", "lpt-card-body lpt-stats-presets-body");
+      this.appendStatsStarterRow(pBody, false, section);
+      const nameInput = el("input", "lpt-input lpt-stats-preset-name");
+      nameInput.type = "text";
+      nameInput.maxLength = 40;
+      nameInput.placeholder = "Preset name";
+      nameInput.value = this.statsPresetName;
+      nameInput.disabled = this.statsPresetBusy;
+      nameInput.setAttribute("aria-label", "Stats preset name");
+      nameInput.addEventListener("input", () => {
+        this.statsPresetName = nameInput.value;
+      });
+      pBody.append(nameInput);
+      const isBuiltIn = STATS_STARTERS.some((s) => s.id === this.statsPresetChoice);
+      const fieldPayload = activeFields.map((f) => ({
+        label: f.label,
+        kind: f.kind,
+        ...f.kind === "number" ? { min: f.min ?? STATS_DEFAULT_MIN, max: f.max ?? STATS_DEFAULT_MAX, start: f.start ?? STATS_DEFAULT_START } : {},
+        sendToAI: f.sendToAI
+      }));
+      const pActions = el("div", "lpt-actions lpt-stats-preset-actions");
+      const saveBtn = button("Save as preset", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_save", name: this.statsPresetName, fields: fieldPayload }, "Preset saved.", true));
+      saveBtn.disabled = this.statsPresetBusy || !activeFields.length || this.statsPresets.length >= 20;
+      const updBtn = button("Update", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_update", id: this.statsPresetChoice, fields: fieldPayload }, "Preset updated."));
+      updBtn.disabled = this.statsPresetBusy || isBuiltIn || !activeFields.length;
+      const renBtn = button("Rename", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_rename", id: this.statsPresetChoice, name: this.statsPresetName }, "Preset renamed."));
+      renBtn.disabled = this.statsPresetBusy || isBuiltIn;
+      const delBtn = button("Delete", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_delete", id: this.statsPresetChoice }, "Preset deleted."));
+      delBtn.disabled = this.statsPresetBusy || isBuiltIn;
+      pActions.append(saveBtn, updBtn, renBtn, delBtn);
+      pBody.append(pActions);
+      if (this.statsPresetStatus)
+        pBody.append(el("p", "lpt-help lpt-stats-preset-status", this.statsPresetStatus));
+      presetDetails.append(pSummary, pBody);
+      section.append(presetDetails);
+    }
+  }
+  ensureStatsPresets() {
+    if (!this.actions.personal || this.statsPresetsLoaded || this.statsPresetBusy)
+      return;
+    this.statsPresetBusy = true;
+    this.actions.personal().then((reply) => {
+      const p = readPersonal(reply.personal);
+      this.statsPresets = p.statsPresets;
+      this.statsPresetRev = p.revision;
+      this.statsPresetsLoaded = true;
+      this.statsPresetBusy = false;
+      if (this.app === "Stats")
+        this.render();
+    }).catch(() => {
+      this.statsPresetBusy = false;
+    });
+  }
+  runStatsPreset(change, okMsg, selectNewest = false) {
+    if (!this.actions.personal || this.statsPresetBusy)
+      return;
+    this.statsPresetBusy = true;
+    this.statsPresetStatus = "";
+    this.render();
+    this.actions.personal(change, this.statsPresetRev).then((reply) => {
+      const p = readPersonal(reply.personal);
+      this.statsPresets = p.statsPresets;
+      this.statsPresetRev = p.revision;
+      this.statsPresetsLoaded = true;
+      if (selectNewest && p.statsPresets.length) {
+        this.statsPresetChoice = p.statsPresets[p.statsPresets.length - 1].id;
+        this.statsPresetName = "";
+      } else if (!STATS_STARTERS.some((s) => s.id === this.statsPresetChoice) && !p.statsPresets.some((x) => x.id === this.statsPresetChoice)) {
+        this.statsPresetChoice = "dnd";
+      }
+      this.statsPresetStatus = okMsg;
+      this.statsPresetBusy = false;
+      this.render();
+    }).catch(() => {
+      this.statsPresetStatus = "Could not save preset. Check the name and fields.";
+      this.statsPresetBusy = false;
+      this.render();
+    });
+  }
+  appendStatsStarterRow(parent, includeAddField, section) {
+    const row = el("div", "lpt-actions lpt-stats-starter-actions");
+    const select = el("select", "lpt-input lpt-stats-preset-select");
+    select.setAttribute("aria-label", "Stats starter or preset");
+    const builtInGroup = document.createElement("optgroup");
+    builtInGroup.label = "Starters";
+    for (const st of STATS_STARTERS) {
+      const opt = el("option", "", st.name);
+      opt.value = st.id;
+      builtInGroup.append(opt);
+    }
+    select.append(builtInGroup);
+    if (this.statsPresets.length) {
+      const customGroup = document.createElement("optgroup");
+      customGroup.label = "Saved presets";
+      for (const sp of this.statsPresets) {
+        const opt = el("option", "", sp.name);
+        opt.value = sp.id;
+        customGroup.append(opt);
+      }
+      select.append(customGroup);
+    }
+    const validChoice = STATS_STARTERS.some((s) => s.id === this.statsPresetChoice) || this.statsPresets.some((p) => p.id === this.statsPresetChoice);
+    if (!validChoice)
+      this.statsPresetChoice = "dnd";
+    select.value = this.statsPresetChoice;
+    select.addEventListener("change", () => {
+      this.statsPresetChoice = select.value;
+      if (!includeAddField)
+        this.render();
+    });
+    const applyBtn = button("Apply", "lpt-button lpt-stats-starter-btn", () => {
+      const builtIn = STATS_STARTERS.find((s) => s.id === this.statsPresetChoice);
+      const custom = this.statsPresets.find((p) => p.id === this.statsPresetChoice);
+      const chosen = builtIn ?? custom;
+      if (!chosen)
+        return;
+      const presetKind = builtIn ? builtIn.id : "custom";
+      const fields = chosen.fields.map((f, i) => ({
+        id: this.nextStatId(`${presetKind}${i}`),
+        label: f.label,
+        kind: f.kind,
+        ...f.kind === "number" ? { min: f.min ?? STATS_DEFAULT_MIN, max: f.max ?? STATS_DEFAULT_MAX, start: f.start ?? STATS_DEFAULT_START } : {},
+        ...f.sendToAI !== undefined ? { sendToAI: f.sendToAI } : {}
+      }));
+      this.change({ edit: { target: "stat", value: { op: "apply_starter", preset: presetKind, fields } } });
+    });
+    row.append(select, applyBtn);
+    if (includeAddField) {
+      row.append(button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section)));
+    }
+    parent.append(row);
   }
   statTrackForm(parent) {
     const doc = this.doc;
@@ -9431,6 +9734,69 @@ var styles_default = `/* =======================================================
   padding: 2px 4px;
   text-align: center;
 }
+.lpt-stats-starter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-preset-select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.lpt-stats-presets-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lpt-stats-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-preset-status {
+  margin: 0;
+}
+/* Compact Stats steppers/arrows, legible body font for numbers, & Scene lock inset */
+.lpt-root {
+  --lpt-stats-step-size: 24px;
+}
+.lpt-root .lpt-stats-step,
+.lpt-root .lpt-stats-val,
+.lpt-root .lpt-stats-move {
+  min-width: 24px;
+  min-height: 24px;
+  height: 24px;
+  padding: 2px 5px;
+  font-family: var(--lpt-body-font);
+  font-size: 12px;
+  line-height: 1.1;
+}
+.lpt-root .lpt-stats-val {
+  min-width: 30px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.lpt-root .lpt-stats-text-val {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-family: var(--lpt-body-font);
+  font-size: 12px;
+}
+.lpt-root .lpt-counter {
+  font-family: var(--lpt-body-font);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+}
+.lpt-field-unit > .lpt-field-controls,
+.lpt-scene-when > .lpt-field-unit > .lpt-field-controls {
+  top: 3px;
+  right: 4px;
+  bottom: auto;
+}
 `;
 
 // src/message-reads.ts
@@ -9781,93 +10147,6 @@ class SetupView {
       showCopyableError(status, this.message);
     this.root.append(status);
   }
-}
-
-// src/personal-settings.ts
-var SYNTAX_TOKEN = "[[phone_syntax]]";
-var emptyPersonal = () => ({ autoStartNewChats: false, autoStartSince: 0, revision: 0, presets: [], wordings: { main: [], helper: [] }, selected: { main: "default", helper: "default" } });
-var presetSnapshot = (s) => ({ apps: { ...s.apps }, enabled: { ...s.enabled }, notesPerSection: s.notesPerSection, logLines: s.logLines, keepTrackers: s.keepTrackers, keepTexts: s.keepTexts, aiPlayerTexts: s.aiPlayerTexts, allowAIUserEdits: s.allowAIUserEdits });
-function validatePreset(value) {
-  const required = ["apps", "enabled", "notesPerSection", "logLines", "keepTrackers", "keepTexts"], optional = ["aiPlayerTexts", "allowAIUserEdits"];
-  if (!isRecord(value) || required.some((k) => !Object.hasOwn(value, k)) || Object.keys(value).some((k) => ![...required, ...optional].includes(k)) || optional.some((k) => Object.hasOwn(value, k) && typeof value[k] !== "boolean"))
-    throw Error("Invalid preset");
-  const { apps, enabled } = value;
-  if (!isRecord(apps) || ALL_APPS.some((k) => typeof apps[k] !== "boolean" && !((k === "Calendar" || k === "Stats") && apps[k] === undefined)) || !isRecord(enabled) || SWITCHES.some((k) => typeof enabled[k] !== "boolean" && !(enabled[k] === undefined && [...WEATHER_EXTRAS, "weather.temperature", "calendar", "stats"].includes(k))))
-    throw Error("Invalid preset");
-  const settings = presetSnapshot(readSettings(value));
-  for (const key of ["aiPlayerTexts", "allowAIUserEdits"])
-    if (!Object.hasOwn(value, key))
-      delete settings[key];
-  return settings;
-}
-function builtInPresets() {
-  const minimal = defaults();
-  for (const app of ALL_APPS)
-    minimal.apps[app] = ["Scene", "Weather", "Messages"].includes(app);
-  return [{ id: "default", name: "Default", settings: presetSnapshot(defaults()) }, { id: "minimal", name: "Minimal", settings: presetSnapshot(minimal) }];
-}
-function name(value) {
-  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\r\n<>]/.test(value))
-    throw Error("Use a name of 1 to 40 characters.");
-  return value.trim();
-}
-var validWording = (value) => typeof value === "string" && !!value.trim() && value.length <= 4000;
-function readPersonal(value, warn = () => {}) {
-  const out = emptyPersonal();
-  if (!isRecord(value))
-    return out;
-  out.autoStartNewChats = value.autoStartNewChats === true;
-  out.autoStartSince = typeof value.autoStartSince === "number" && Number.isFinite(value.autoStartSince) ? Math.max(0, value.autoStartSince) : 0;
-  out.revision = Number.isSafeInteger(value.revision) && Number(value.revision) >= 0 ? Number(value.revision) : 0;
-  if (Array.isArray(value.presets))
-    for (const p of value.presets.slice(0, 20))
-      try {
-        if (!isRecord(p) || typeof p.id !== "string" || ["default", "minimal"].includes(p.id) || out.presets.some((x) => x.id === p.id))
-          throw Error();
-        out.presets.push({ id: p.id, name: name(p.name), settings: validatePreset(p.settings) });
-      } catch {
-        warn("Lumi Phone Tracker: invalid saved preset ignored.");
-      }
-  for (const t of ["main", "helper"]) {
-    if (isRecord(value.wordings) && Array.isArray(value.wordings[t]))
-      for (const w of value.wordings[t].slice(0, 10)) {
-        if (!isRecord(w) || typeof w.id !== "string" || w.id === "default" || out.wordings[t].some((x) => x.id === w.id))
-          continue;
-        try {
-          out.wordings[t].push({ id: w.id, name: name(w.name), text: validWording(w.text) ? w.text : "" });
-        } catch {
-          continue;
-        }
-      }
-    const selected = isRecord(value.selected) ? value.selected[t] : undefined;
-    if (typeof selected === "string" && out.wordings[t].some((w) => w.id === selected))
-      out.selected[t] = selected;
-    if (out.selected[t] !== "default" && !validWording(out.wordings[t].find((w) => w.id === out.selected[t])?.text)) {
-      out.selected[t] = "default";
-      warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
-    }
-  }
-  return out;
-}
-function profileChanges(current, profile) {
-  const changes = [];
-  for (const app of ALL_APPS)
-    if (current.apps[app] !== profile.apps[app])
-      changes.push(`${profile.apps[app] ? "Adds" : "Hides"} ${app}`);
-  const labels = { present: "Who is present", physical: "Physical status", position: "Position", roles: "Roles", attire: "Attire", thoughts: "Inner thoughts", items: "Key items", people: "People", misc: "Misc", keepTrackers: "Tracker retention", keepTexts: "Recent texts", notesPerSection: "Notes per section", logLines: "AI log lines" };
-  for (const key of SWITCHES)
-    if (current.enabled[key] !== profile.enabled[key]) {
-      const [app, field] = key.split(".");
-      changes.push(`${profile.enabled[key] ? "Enables" : "Disables"} ${labels[field ?? app] ?? (field ?? app).charAt(0).toUpperCase() + (field ?? app).slice(1)}${field ? ` (${app.charAt(0).toUpperCase() + app.slice(1)})` : ""}`);
-    }
-  for (const key of ["notesPerSection", "logLines", "keepTrackers", "keepTexts"])
-    if (current[key] !== profile[key])
-      changes.push(`${labels[key]}: ${profile[key]}`);
-  if (profile.aiPlayerTexts !== undefined && current.aiPlayerTexts !== profile.aiPlayerTexts)
-    changes.push(profile.aiPlayerTexts ? "Allows AI-written texts, calls and emails for your character" : "Stops AI writing for your character");
-  if (profile.allowAIUserEdits !== undefined && current.allowAIUserEdits !== profile.allowAIUserEdits)
-    changes.push(profile.allowAIUserEdits ? "Allows AI changes to fields you edited" : "Protects your edited fields");
-  return changes;
 }
 
 // src/wording.ts
@@ -10332,8 +10611,20 @@ class PersonalControls {
           card.append(head);
           if (expanded) {
             const drawer = el3("div", "lpt-wording-block-drawer");
-            if (isReadOnly)
-              drawer.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default above to edit."));
+            if (isReadOnly) {
+              const ro = el3("div", "lpt-wording-ro-bar");
+              ro.append(el3("span", "lpt-side-help", "Default is read-only."));
+              this.button(ro, "Copy & edit", () => {
+                this.copy = true;
+                this.choice = "new";
+                this.title = "";
+                this.text = this.templates[this.target];
+                this.preview = "";
+                this.count = "";
+                this.render();
+              }, this.p.wordings.main.length + this.p.wordings.helper.length >= 10);
+              drawer.append(ro);
+            }
             const wrap = el3("div", "lpt-wording-editor-wrap");
             const area = el3("textarea", "lpt-wording-block-editor");
             area.value = block.body;
@@ -10377,8 +10668,20 @@ class PersonalControls {
       }
       this.wording.append(list, note);
     } else {
-      if (isReadOnly)
-        this.wording.append(el3("p", "lpt-side-help", "Default is read-only. Click Copy Default to edit."));
+      if (isReadOnly) {
+        const ro = el3("div", "lpt-wording-ro-bar");
+        ro.append(el3("span", "lpt-side-help", "Default is read-only."));
+        this.button(ro, "Copy & edit", () => {
+          this.copy = true;
+          this.choice = "new";
+          this.title = "";
+          this.text = this.templates[this.target];
+          this.preview = "";
+          this.count = "";
+          this.render();
+        }, this.p.wordings.main.length + this.p.wordings.helper.length >= 10);
+        this.wording.append(ro);
+      }
       const fullWrap = el3("div", "lpt-wording-editor-wrap");
       const editor = el3("textarea", "lpt-wording-editor");
       editor.value = stripSyntaxToken(this.text);
@@ -10417,7 +10720,8 @@ class PersonalControls {
     this.wording.append(pre, el3("p", "lpt-personal-status", this.error));
   }
   openExpandedEditor(title, value, maxLength, readOnly, onChange) {
-    document.body.querySelector(".lpt-wording-modal-backdrop")?.remove();
+    const host = this.wording.closest(".lpt-sidebar-mount") ?? this.wording.closest(".lpt-sidebar") ?? document.body;
+    host.querySelector(".lpt-wording-modal-backdrop")?.remove();
     const backdrop = el3("div", "lpt-wording-modal-backdrop lpt-sidebar");
     const modal = el3("div", "lpt-wording-modal");
     modal.setAttribute("role", "dialog");
@@ -10435,7 +10739,31 @@ class PersonalControls {
     closeBtn.title = "Close";
     closeBtn.append(collapseIcon());
     closeBtn.addEventListener("click", close);
-    head.append(closeBtn);
+    const headBtns = el3("div", "lpt-wording-modal-head-btns");
+    if (readOnly && this.p.wordings.main.length + this.p.wordings.helper.length < 10) {
+      const copyEdit = el3("button", "lpt-personal-button", "Copy & edit");
+      copyEdit.type = "button";
+      copyEdit.addEventListener("click", () => {
+        this.copy = true;
+        this.choice = "new";
+        this.title = "";
+        this.text = this.templates[this.target];
+        this.preview = "";
+        this.count = "";
+        readOnly = false;
+        area.readOnly = false;
+        replaceInput.disabled = false;
+        replaceInput.placeholder = "Replace with...";
+        doReplace.disabled = false;
+        doReplaceAll.disabled = false;
+        copyEdit.remove();
+        this.render();
+        area.focus();
+      });
+      headBtns.append(copyEdit);
+    }
+    headBtns.append(closeBtn);
+    head.append(headBtns);
     const toolbar = el3("div", "lpt-wording-modal-toolbar");
     const findBtn = el3("button", "lpt-wording-tool-btn");
     findBtn.type = "button";
@@ -10630,8 +10958,9 @@ class PersonalControls {
         close();
     });
     document.addEventListener("keydown", onKey);
-    document.body.append(backdrop);
-    area.focus();
+    host.append(backdrop);
+    if (!readOnly)
+      area.focus();
   }
 }
 
@@ -10857,7 +11186,7 @@ class Sidebar {
     details.open = this.open.has(key);
     const summary = node("summary", "lpt-side-summary");
     const icon = node("img", "lpt-side-icon");
-    icon.src = key === "setup" ? CONTACT_ICONS.wizard : key === "presets" ? CONTACT_ICONS.profile : UI_ICONS[{ apps: "apps", tracking: "track", source: "helper", appearance: "look", advanced: "advanced" }[key] ?? "advanced"];
+    icon.src = key === "setup" ? CONTACT_ICONS.wizard : key === "presets" ? CONTACT_ICONS.profile : UI_ICONS[{ apps: "apps", tracking: "track", source: "helper", prompts: "helper", appearance: "look", advanced: "advanced" }[key] ?? "advanced"];
     icon.alt = "";
     icon.setAttribute("aria-hidden", "true");
     icon.draggable = false;
@@ -11113,7 +11442,7 @@ class Sidebar {
     this.appearance();
     const presets = this.section("presets", "Settings profiles", "All chats", "Save up to 20 profiles for switches, limits, and AI permissions. Applying a profile keeps your story data and hidden apps.");
     presets.append(this.personal.presets);
-    const prompts = this.section("prompts", "Prompts", "All chats", "Edit how the AI is instructed to fill each tracker section. Copy Default to edit; keep [[phone_syntax]] for the protected format.");
+    const prompts = this.section("prompts", "Prompts", "All chats", "Edit or reorder how the AI is instructed to fill each tracker section. Copy Default to edit.");
     prompts.append(this.personal.wording);
     const advanced = this.section("advanced", "Advanced", "This chat");
     if (this.doc) {
@@ -11139,7 +11468,7 @@ class Sidebar {
 // src/sidebar.css
 var sidebar_default = `/* Sidebar only: protected from the phone Shadow DOM/custom CSS.
    The toolbar is a separate flex row; only lpt-sidebar-scroll scrolls. */
-.lpt-sidebar-mount {padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
+.lpt-sidebar-mount {position:relative;padding:0!important;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;}
 .lpt-sidebar {
   --lpt-side-outline:color-mix(in srgb, var(--lumiverse-bg, var(--lumiverse-fill,#14101c)) 72%, #000000 28%);
   --lpt-side-btn-bg:var(--lumiverse-primary, var(--lumiverse-accent,#d2aef6));
@@ -12163,15 +12492,16 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   flex: none;
 }
 .lpt-wording-modal-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
-  height: 100dvh;
-  max-width: 100vw;
-  z-index: 2147483000;
-  background: var(--lumiverse-modal-backdrop, rgba(0, 0, 0, 0.78));
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  z-index: 100;
+  background: var(--lpt-side-bg);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   padding: 0;
   box-sizing: border-box;
@@ -12189,18 +12519,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   color: var(--lpt-side-text);
   overflow: hidden;
 }
-@media (min-width: 720px) {
-  .lpt-wording-modal-backdrop {
-    padding: 16px;
-  }
-  .lpt-wording-modal {
-    width: min(720px, 100%);
-    height: min(86vh, 760px);
-    border-radius: 10px;
-    border: 1.5px solid var(--lpt-side-border-strong);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-  }
-}
+
 .lpt-wording-modal-head {
   display: flex;
   align-items: center;
@@ -12395,6 +12714,61 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
+}
+/* Tighter App Store layout & compact +/- action buttons */
+.lpt-store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)) !important;
+  gap: 4px !important;
+  padding: 2px 0 !important;
+}
+.lpt-store-row {
+  gap: 3px !important;
+  padding: 3px 2px !important;
+  min-height: 0 !important;
+}
+.lpt-store-icon {
+  width: 40px !important;
+  height: 40px !important;
+}
+.lpt-store-icon .lpt-app-image {
+  width: 28px !important;
+  height: 28px !important;
+}
+.lpt-store-button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 2px !important;
+}
+.lpt-store-button::after {
+  inset: -4px !important;
+}
+
+/* Ensure prompt editors & find inputs always open mobile keyboard cleanly */
+.lpt-wording-editor,
+.lpt-wording-block-editor,
+.lpt-wording-modal-area,
+.lpt-wording-find-input {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+.lpt-wording-ro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+.lpt-wording-ro-bar .lpt-side-help {
+  margin: 0;
+}
+.lpt-wording-modal-head-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 `;
 
@@ -12918,6 +13292,7 @@ function setup(ctx) {
         portraits: requestPortraits,
         portraitOptions: requestPortraitOptions,
         pickPortrait: pickLumiversePortrait,
+        personal,
         preferences: prefsChange,
         markRead,
         draft: (chatId, to, text, group) => {

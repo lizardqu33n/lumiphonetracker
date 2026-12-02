@@ -150,6 +150,7 @@ export class PhoneView {
   private pendingThreadScroll=false;
   private viewportFit=()=>this.measure();
   private selectedContact:string|null=null;
+  private openNoteSections = new Set<Section>();
   private openStatChars = new Set<string>();
   private statsPresets: StatsPreset[] = [];
   private statsPresetRev = 0;
@@ -931,7 +932,7 @@ export class PhoneView {
     const section = el("section", "lpt-notes"); this.content.append(section); let shown = false;
     for (const key of SECTIONS) {
       if (!this.enabled(`notes.${key}`)) continue; shown = true;
-      const group = el("details", "lpt-section lpt-note-section"); group.dataset.section = key;
+      const group = el("details", "lpt-section lpt-note-section"); group.dataset.section = key; group.open = this.openNoteSections.has(key); group.addEventListener("toggle", () => { if (!group.isConnected) return; if (group.open) this.openNoteSections.add(key); else this.openNoteSections.delete(key); });
       const summary = el("summary", "lpt-summary lpt-section-header");
       const count = this.doc!.state.notes[key].filter(n => !n.resolved).length;
       summary.append(el("span", "lpt-section-title", SECTION_NAMES[key]), el("span", "lpt-counter", `${count}/${this.doc!.settings.notesPerSection}`));
@@ -940,7 +941,7 @@ export class PhoneView {
       for (const note of notes.filter(n => !n.resolved)) this.noteCard(body, key, note);
       if (!notes.filter(n => !n.resolved).length) this.empty(`No ${SECTION_NAMES[key].toLocaleLowerCase()} yet. Add one, or let the story establish it.`, body);
       const addRow = el("div", "lpt-section-add-row");
-      const add = button("+ Add", "lpt-add", () => { group.open = true; this.noteForm(body, key); });
+      const add = button("+ Add", "lpt-add", () => { group.open = true; this.openNoteSections.add(key); this.noteForm(body, key); });
       addRow.append(add); body.append(addRow);
       const resolved = notes.filter(n => n.resolved);
       if (resolved.length) {
@@ -1111,7 +1112,7 @@ export class PhoneView {
               const max = field.max ?? STATS_DEFAULT_MAX;
               const current = typeof cell?.value === "number" ? cell.value : (field.start ?? STATS_DEFAULT_START);
               const stepper = el("div", "lpt-stats-stepper");
-              const dec = button("−", "lpt-button lpt-stats-step", () => {
+              const dec = button("↓", "lpt-button lpt-stats-step", () => {
                 if (current <= min) return;
                 void this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current - 1 } } });
               });
@@ -1127,7 +1128,7 @@ export class PhoneView {
               });
               valBtn.setAttribute("aria-label", `Edit ${field.label} for ${ch.name}`);
 
-              const inc = button("+", "lpt-button lpt-stats-step", () => {
+              const inc = button("↑", "lpt-button lpt-stats-step", () => {
                 if (current >= max) return;
                 void this.change({ edit: { target: "stat", name: ch.name, field: field.id, value: { op: "set_value", name: ch.name, fieldId: field.id, value: current + 1 } } });
               });

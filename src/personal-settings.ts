@@ -18,8 +18,7 @@ function validateStatsPresetFields(value:unknown):StatsPresetField[] {
  for(const raw of value){
   if(!isRecord(raw)||(raw.kind!=="number"&&raw.kind!=="text"))throw Error("Invalid stat field.");
   const label=typeof raw.label==="string"?raw.label.trim().replace(/\s+/g," "):"";
-  if(!label||label.length>24||/[
-<>|:]/.test(label))throw Error("Invalid stat field label.");
+  if(!label||label.length>24||/[\r\n<>|:]/.test(label))throw Error("Invalid stat field label.");
   const key=label.toLowerCase();
   if(seen.has(key))continue;
   seen.add(key);

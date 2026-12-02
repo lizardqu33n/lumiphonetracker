@@ -5,12 +5,14 @@ import { describe, expect, test } from "bun:test";
 import { replay, type StoryRow } from "../src/engine";
 import { fieldKey, restorable, restoreEdit } from "../src/field-protection";
 import { defaults, emptyDocument, type ManualEdit } from "../src/model";
-import { presetSnapshot, validatePreset } from "../src/personal-settings";
+import { PersonalStore, presetSnapshot, validatePreset } from "../src/personal-settings";
 import { defaultWordingTemplate, formatMacro, rulesMacro, stateMacro, statsMacro } from "../src/phone-macros";
 import { readDocument } from "../src/phone-store";
 import { parseExpandedReply } from "../src/schema";
 import {
   DND_STARTER_SPEC,
+  ROMANCE_STARTER_SPEC,
+  SURVIVAL_STARTER_SPEC,
   STATS_DEFAULT_MAX,
   STATS_DEFAULT_MIN,
   STATS_MAX_CHANGES_PER_CHAR,
@@ -470,32 +472,22 @@ describe("Stats app — Parts (a) and (b)", () => {
 });
 
   test("Romance, Survival, and custom Stats presets work and persist per user", async () => {
-    const doc = baseDoc();
-    doc.manualEdits.push({
-      id: "st-rom",
-      at: { index: 0, variant: "a", id: "m1" },
-      target: "stat",
-      value: {
+    const rows = [row(0, "They met at camp.", "")];
+    const makeStatsDoc = (preset: "romance" | "survival", spec: typeof ROMANCE_STARTER_SPEC) => {
+      const doc = emptyDocument("chat1");
+      doc.settings.apps.Stats = true;
+      doc.settings.enabled.stats = true;
+      doc.edits.push(edit(`st-${preset}`, "m0", 0, {
         op: "apply_starter",
-        preset: "romance",
-        fields: ROMANCE_STARTER_SPEC.map((f, i) => ({ id: `rom${i}`, ...f })),
-      },
-    });
-    const s1 = rebuildDoc(doc);
+        preset,
+        fields: spec.map((f, i) => ({ id: `${preset}${i}`, ...f })),
+      }));
+      return replay(doc, rows, []);
+    };
+    const s1 = makeStatsDoc("romance", ROMANCE_STARTER_SPEC);
     expect(s1.state.stats?.fields.map(f => f.label)).toEqual(["Affection", "Trust", "Tension", "Chemistry", "Comfort"]);
 
-    const doc2 = baseDoc();
-    doc2.manualEdits.push({
-      id: "st-surv",
-      at: { index: 0, variant: "a", id: "m1" },
-      target: "stat",
-      value: {
-        op: "apply_starter",
-        preset: "survival",
-        fields: SURVIVAL_STARTER_SPEC.map((f, i) => ({ id: `surv${i}`, ...f })),
-      },
-    });
-    const s2 = rebuildDoc(doc2);
+    const s2 = makeStatsDoc("survival", SURVIVAL_STARTER_SPEC);
     expect(s2.state.stats?.fields.map(f => f.label)).toEqual(["Health", "Hunger", "Thirst", "Stamina", "Warmth", "Morale"]);
 
     const mem = new Map<string, unknown>();
@@ -519,3 +511,4 @@ describe("Stats app — Parts (a) and (b)", () => {
     p = await store.update("u1", p.revision, { kind: "stats_preset_delete", id: pid });
     expect(p.statsPresets).toEqual([]);
   });
+

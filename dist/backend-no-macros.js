@@ -2027,351 +2027,6 @@ class SetupWizard {
   }
 }
 
-// src/personal-settings.ts
-var SYNTAX_TOKEN = "[[phone_syntax]]";
-var emptyPersonal = () => ({ autoStartNewChats: false, autoStartSince: 0, revision: 0, presets: [], wordings: { main: [], helper: [] }, selected: { main: "default", helper: "default" } });
-var presetSnapshot = (s) => ({ apps: { ...s.apps }, enabled: { ...s.enabled }, notesPerSection: s.notesPerSection, logLines: s.logLines, keepTrackers: s.keepTrackers, keepTexts: s.keepTexts, aiPlayerTexts: s.aiPlayerTexts, allowAIUserEdits: s.allowAIUserEdits });
-function validatePreset(value) {
-  const required = ["apps", "enabled", "notesPerSection", "logLines", "keepTrackers", "keepTexts"], optional = ["aiPlayerTexts", "allowAIUserEdits"];
-  if (!isRecord(value) || required.some((k) => !Object.hasOwn(value, k)) || Object.keys(value).some((k) => ![...required, ...optional].includes(k)) || optional.some((k) => Object.hasOwn(value, k) && typeof value[k] !== "boolean"))
-    throw Error("Invalid preset");
-  const { apps, enabled } = value;
-  if (!isRecord(apps) || ALL_APPS.some((k) => typeof apps[k] !== "boolean" && !((k === "Calendar" || k === "Stats") && apps[k] === undefined)) || !isRecord(enabled) || SWITCHES.some((k) => typeof enabled[k] !== "boolean" && !(enabled[k] === undefined && [...WEATHER_EXTRAS, "weather.temperature", "calendar", "stats"].includes(k))))
-    throw Error("Invalid preset");
-  const settings = presetSnapshot(readSettings(value));
-  for (const key of ["aiPlayerTexts", "allowAIUserEdits"])
-    if (!Object.hasOwn(value, key))
-      delete settings[key];
-  return settings;
-}
-function builtInPresets() {
-  const minimal = defaults();
-  for (const app of ALL_APPS)
-    minimal.apps[app] = ["Scene", "Weather", "Messages"].includes(app);
-  return [{ id: "default", name: "Default", settings: presetSnapshot(defaults()) }, { id: "minimal", name: "Minimal", settings: presetSnapshot(minimal) }];
-}
-function name(value) {
-  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\r\n<>]/.test(value))
-    throw Error("Use a name of 1 to 40 characters.");
-  return value.trim();
-}
-function target(value) {
-  if (value !== "main" && value !== "helper")
-    throw Error("Invalid wording");
-  return value;
-}
-var validWording = (value) => typeof value === "string" && !!value.trim() && value.length <= 4000;
-function readPersonal(value, warn = () => {}) {
-  const out = emptyPersonal();
-  if (!isRecord(value))
-    return out;
-  out.autoStartNewChats = value.autoStartNewChats === true;
-  out.autoStartSince = typeof value.autoStartSince === "number" && Number.isFinite(value.autoStartSince) ? Math.max(0, value.autoStartSince) : 0;
-  out.revision = Number.isSafeInteger(value.revision) && Number(value.revision) >= 0 ? Number(value.revision) : 0;
-  if (Array.isArray(value.presets))
-    for (const p of value.presets.slice(0, 20))
-      try {
-        if (!isRecord(p) || typeof p.id !== "string" || ["default", "minimal"].includes(p.id) || out.presets.some((x) => x.id === p.id))
-          throw Error();
-        out.presets.push({ id: p.id, name: name(p.name), settings: validatePreset(p.settings) });
-      } catch {
-        warn("Lumi Phone Tracker: invalid saved preset ignored.");
-      }
-  for (const t of ["main", "helper"]) {
-    if (isRecord(value.wordings) && Array.isArray(value.wordings[t]))
-      for (const w of value.wordings[t].slice(0, 10)) {
-        if (!isRecord(w) || typeof w.id !== "string" || w.id === "default" || out.wordings[t].some((x) => x.id === w.id))
-          continue;
-        try {
-          out.wordings[t].push({ id: w.id, name: name(w.name), text: validWording(w.text) ? w.text : "" });
-        } catch {
-          continue;
-        }
-      }
-    const selected = isRecord(value.selected) ? value.selected[t] : undefined;
-    if (typeof selected === "string" && out.wordings[t].some((w) => w.id === selected))
-      out.selected[t] = selected;
-    if (out.selected[t] !== "default" && !validWording(out.wordings[t].find((w) => w.id === out.selected[t])?.text)) {
-      out.selected[t] = "default";
-      warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
-    }
-  }
-  return out;
-}
-function selectedWording(p, t) {
-  return p.wordings[t].find((w) => w.id === p.selected[t])?.text;
-}
-var idSeq = 0;
-var fallbackId = () => "p-" + Date.now().toString(36) + "-" + (++idSeq).toString(36) + "-" + Math.random().toString(36).slice(2, 10);
-
-class PersonalStore {
-  queues = new Map;
-  io;
-  constructor(io) {
-    this.io = { ...io, uuid: io.uuid ?? fallbackId };
-  }
-  serial(user, action) {
-    if (!user.trim())
-      return Promise.reject(Error("Missing user"));
-    const task = (this.queues.get(user) ?? Promise.resolve()).catch(() => {}).then(action);
-    this.queues.set(user, task);
-    const done = () => {
-      if (this.queues.get(user) === task)
-        this.queues.delete(user);
-    };
-    task.then(done, done);
-    return task;
-  }
-  read(user) {
-    return this.serial(user, async () => readPersonal(await this.io.read(user), this.io.warn));
-  }
-  update(user, revision, change, snapshot) {
-    return this.serial(user, async () => {
-      const p = readPersonal(await this.io.read(user), this.io.warn);
-      if (p.revision !== revision && !(isRecord(change) && change.kind === "wording_select" && change.id === "default"))
-        throw Error("Your saved choices changed. Reopen this section.");
-      if (!isRecord(change))
-        throw Error("Invalid change");
-      if (change.kind === "preset_save") {
-        if (!snapshot)
-          throw Error("Open a chat first.");
-        if (p.presets.length >= 20)
-          throw Error("You can save up to 20 presets.");
-        const title = name(change.name);
-        if ([...builtInPresets(), ...p.presets].some((x) => x.name.toLowerCase() === title.toLowerCase()))
-          throw Error("Choose a different name.");
-        p.presets.push({ id: this.io.uuid(), name: title, settings: presetSnapshot(snapshot) });
-      } else if (change.kind === "auto_start") {
-        if (typeof change.value !== "boolean")
-          throw Error("Invalid change");
-        if (change.value && !p.autoStartNewChats)
-          p.autoStartSince = Math.floor(Date.now() / 1000);
-        p.autoStartNewChats = change.value;
-      } else if (change.kind === "preset_update") {
-        if (!snapshot)
-          throw Error("Open a chat first.");
-        const item = p.presets.find((x) => x.id === change.id);
-        if (!item)
-          throw Error("Built-in presets are read-only.");
-        item.settings = presetSnapshot(snapshot);
-      } else if (change.kind === "preset_rename" || change.kind === "preset_delete") {
-        const i = p.presets.findIndex((x) => x.id === change.id);
-        if (i < 0)
-          throw Error("Built-in presets are read-only.");
-        if (change.kind === "preset_delete")
-          p.presets.splice(i, 1);
-        else {
-          const title = name(change.name);
-          if ([...builtInPresets(), ...p.presets].some((x) => x.id !== change.id && x.name.toLowerCase() === title.toLowerCase()))
-            throw Error("Choose a different name.");
-          p.presets[i].name = title;
-        }
-      } else if (change.kind === "wording_select") {
-        const t = target(change.target);
-        if (change.id !== "default" && !p.wordings[t].some((w) => w.id === change.id))
-          throw Error("Wording not found.");
-        p.selected[t] = String(change.id);
-      } else if (change.kind === "wording_save") {
-        const t = target(change.target);
-        if (!validWording(change.text)) {
-          this.io.warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
-          p.selected[t] = "default";
-        } else {
-          const title = name(change.name);
-          const old = p.wordings[t].find((w) => w.id === change.id);
-          if (change.id === "default")
-            throw Error("Default wording is read-only. Copy it first.");
-          if (p.wordings[t].some((w) => w.id !== change.id && w.name.toLowerCase() === title.toLowerCase()) || title.toLowerCase() === "default")
-            throw Error("Choose a different name.");
-          if (old) {
-            old.name = title;
-            old.text = change.text;
-          } else {
-            if (p.wordings.main.length + p.wordings.helper.length >= 10)
-              throw Error("You can save up to 10 custom wordings.");
-            const w = { id: this.io.uuid(), name: title, text: change.text };
-            p.wordings[t].push(w);
-            p.selected[t] = w.id;
-          }
-        }
-      } else if (change.kind === "wording_delete") {
-        const t = target(change.target), i = p.wordings[t].findIndex((w) => w.id === change.id);
-        if (i < 0)
-          throw Error("Default wording is read-only.");
-        p.wordings[t].splice(i, 1);
-        if (p.selected[t] === change.id)
-          p.selected[t] = "default";
-      } else
-        throw Error("Invalid change");
-      p.revision++;
-      await this.io.write(user, p);
-      return p;
-    });
-  }
-}
-
-// src/story-clock.ts
-function sceneText(doc, key) {
-  if (doc.trackingEnabled === false || !doc.settings.apps.Scene || !doc.settings.enabled[`scene.${key}`])
-    return "";
-  const value = doc.state.scene[key]?.value;
-  return typeof value === "string" ? value : "";
-}
-function storyClock(doc) {
-  return { date: sceneText(doc, "date"), time: sceneText(doc, "time") };
-}
-
-// src/calendar.ts
-var CALENDAR_CAP = 30;
-var CALENDAR_FIELDS = ["date", "time", "alarm", "completed"];
-function validateCalendar(raw, user = false) {
-  if (isRecord(raw))
-    raw = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === "string" ? normalSpaces(v) : v]));
-  if (!isRecord(raw) || Object.keys(raw).some((k) => !["name", ...CALENDAR_FIELDS, ...!user ? ["evidence"] : []].includes(k)))
-    throw Error("Invalid calendar event");
-  const out = { name: recordText(raw.name, 100, 16) };
-  for (const f of ["date", "time"])
-    if (raw[f] !== undefined)
-      out[f] = user && raw[f] === "" ? "" : recordText(raw[f], 80);
-  for (const f of ["alarm", "completed"])
-    if (raw[f] !== undefined) {
-      if (typeof raw[f] !== "boolean")
-        throw Error("Invalid calendar flag");
-      out[f] = raw[f];
-    }
-  if (raw.evidence !== undefined)
-    out.evidence = recordText(raw.evidence, 800);
-  if (!user && !CALENDAR_FIELDS.some((f) => out[f] !== undefined))
-    throw Error("Calendar event needs a changed field");
-  if (!user && (out.alarm !== undefined || out.completed !== undefined) && !out.evidence)
-    throw Error("Calendar alarm/completion needs evidence");
-  return out;
-}
-function calendarLine(raw, done = false) {
-  const chunks = raw.split(" ~ ");
-  if (chunks.length > 2)
-    throw Error("Invalid calendar evidence");
-  let evidence;
-  if (chunks[1] !== undefined) {
-    const q = JSON.parse(chunks[1]);
-    evidence = recordText(q, 800);
-  }
-  const parts = chunks[0].split(" | "), data = { name: parts.shift(), ...evidence ? { evidence } : {} };
-  if (done) {
-    if (parts.length)
-      throw Error("Invalid completion");
-    data.completed = true;
-  } else
-    for (const part of parts) {
-      const i = part.indexOf("="), field = part.slice(0, i);
-      if (i < 1 || !["date", "time", "alarm"].includes(field) || Object.hasOwn(data, field))
-        throw Error("Invalid calendar field");
-      const value = part.slice(i + 1);
-      if (field === "alarm") {
-        if (!["on", "off"].includes(value))
-          throw Error("Invalid alarm");
-        data.alarm = value === "on";
-      } else
-        data[field] = value;
-    }
-  return validateCalendar(data);
-}
-function applyCalendar(doc, updates, at, prose, tombstones, reserved) {
-  const entries = doc.state.calendar ?? (doc.state.calendar = []);
-  for (const update of updates) {
-    const key = normalize(update.name), rejected = JSON.stringify([at.id, at.variant, "calendar", update]);
-    if (tombstones.has(`calendar/${key}`) || doc.rejected.includes(rejected))
-      continue;
-    const old = entries.find((e) => normalize(e.name) === key);
-    if (!old && update.completed !== undefined)
-      continue;
-    const waiting = [...reserved].filter((k) => !tombstones.has(`calendar/${k}`) && !entries.some((e) => normalize(e.name) === k)).length;
-    if (!old && (entries.length >= CALENDAR_CAP || !reserved.has(key) && entries.length + waiting >= CALENDAR_CAP)) {
-      const notice = `Calendar is full (${CALENDAR_CAP}/${CALENDAR_CAP}). Delete an event to make room.`;
-      if (!doc.state.notices.includes(notice))
-        doc.state.notices.push(notice);
-      doc.rejected.push(rejected);
-      continue;
-    }
-    const accepted = {};
-    for (const f of CALENDAR_FIELDS) {
-      const value = update[f];
-      if (value === undefined)
-        continue;
-      if ((f === "alarm" || f === "completed") && (!update.evidence || !normalSpaces(prose).includes(normalSpaces(update.evidence)) || !(f === "alarm" ? /alarm|remind/i : /complet|finish|done|cancel|happen|held|reopen|pending/i).test(update.evidence)))
-        continue;
-      if (fieldAllows(doc, { target: "calendar", name: update.name, field: f }, value, at, prose, update.evidence))
-        Object.assign(accepted, { [f]: value });
-    }
-    if (!Object.keys(accepted).length)
-      continue;
-    if (old) {
-      if (Object.entries(accepted).some(([k, v]) => old[k] !== v))
-        Object.assign(old, accepted, { at, by: "ai", updated: true });
-    } else
-      entries.push({ name: update.name, date: "", time: "", alarm: false, completed: false, at, by: "ai", updated: false, ...accepted });
-  }
-}
-function calendarEdit(state, edit, tombstones) {
-  if (edit.target !== "calendar")
-    return false;
-  const name = recordText(typeof edit.name === "string" ? normalSpaces(edit.name) : edit.name, 100, 16), key = normalize(name), entries = state.calendar ?? (state.calendar = []), old = entries.find((e) => normalize(e.name) === key);
-  if (edit.remove) {
-    state.calendar = entries.filter((e) => e !== old);
-    tombstones.add(`calendar/${key}`);
-    return true;
-  }
-  const newName = edit.rename === undefined ? name : recordText(normalSpaces(edit.rename), 100, 16), newKey = normalize(newName);
-  if (newKey !== key && entries.some((e) => normalize(e.name) === newKey))
-    throw Error("An event with that name already exists.");
-  const patch = validateCalendar({ ...isRecord(edit.value) ? edit.value : {}, name: newName }, true);
-  if (!old && entries.length >= CALENDAR_CAP)
-    throw Error("This app is full. Delete an event to make room.");
-  const e = { date: old?.date ?? "", time: old?.time ?? "", alarm: old?.alarm ?? false, completed: old?.completed ?? false, at: { id: `edit:${edit.id}`, index: edit.index, variant: "user" }, by: edit.source ? "ai" : "user", updated: !!old, ...patch };
-  if (old)
-    Object.assign(old, e);
-  else
-    entries.push(e);
-  if (newKey !== key)
-    tombstones.add(`calendar/${key}`);
-  tombstones.delete(`calendar/${newKey}`);
-  return true;
-}
-function minutes(text) {
-  const value = text.trim().toLowerCase();
-  let m = value.match(/^(\d{1,2})(?::([0-5]\d))?\s*(am|pm)$/);
-  if (m) {
-    const h = Number(m[1]);
-    return h >= 1 && h <= 12 ? (h % 12 + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] ?? 0) : null;
-  }
-  m = value.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-function isoDate(s) {
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m)
-    return false;
-  const y = +m[1], month = +m[2], day = +m[3], days = [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
-}
-function alarmStatus(event, clock) {
-  if (event.completed)
-    return "Completed";
-  if (!event.alarm)
-    return "Event";
-  if (!event.date || !event.time || !clock.date || !clock.time)
-    return "Waiting for story time";
-  if (normalize(event.date) === normalize(clock.date)) {
-    const target = minutes(event.time), now = minutes(clock.time);
-    if (target !== null && now !== null)
-      return now >= target ? "Due in story" : "Upcoming";
-    return normalize(event.time) === normalize(clock.time) ? "Due in story" : "Waiting for story time";
-  }
-  if (isoDate(event.date) && isoDate(clock.date))
-    return clock.date > event.date ? "Due in story" : "Upcoming";
-  return "Waiting for story date";
-}
-
 // src/stats.ts
 var STATS_MAX_CHARACTERS = 4;
 var STATS_MAX_FIELDS = 40;
@@ -2736,24 +2391,29 @@ function validateStatAction(raw) {
       return { op: "add_field", id, label, kind, ...sendToAI !== undefined ? { sendToAI } : {} };
     }
     case "apply_starter": {
-      if (raw.preset !== "dnd" || !Array.isArray(raw.fields) || !raw.fields.length || raw.fields.length > STATS_MAX_FIELDS) {
+      const preset = raw.preset;
+      if (preset !== "dnd" && preset !== "romance" && preset !== "survival" && preset !== "custom" || !Array.isArray(raw.fields) || !raw.fields.length || raw.fields.length > STATS_MAX_FIELDS) {
         throw new Error("Invalid starter sheet");
       }
       const fields = raw.fields.map((f) => {
-        if (!isRecord(f) || f.kind !== "number")
+        if (!isRecord(f) || f.kind !== "number" && f.kind !== "text")
           throw new Error("Invalid starter field");
         const id = safeId(f.id);
         const label = safeLabel(f.label);
-        const min = safeInt(f.min, 1);
-        const max = safeInt(f.max, 20);
-        if (min > max)
-          throw new Error("Stat min cannot exceed max");
-        const start = safeInt(f.start, min);
-        if (start < min || start > max)
-          throw new Error("Stat start must be between min and max");
-        return { id, label, kind: "number", min, max, start };
+        const sendToAI = typeof f.sendToAI === "boolean" ? f.sendToAI : undefined;
+        if (f.kind === "number") {
+          const min = safeInt(f.min, STATS_DEFAULT_MIN);
+          const max = safeInt(f.max, STATS_DEFAULT_MAX);
+          if (min > max)
+            throw new Error("Stat min cannot exceed max");
+          const start = safeInt(f.start, Math.max(min, Math.min(max, STATS_DEFAULT_START)));
+          if (start < min || start > max)
+            throw new Error("Stat start must be between min and max");
+          return { id, label, kind: "number", min, max, start, ...sendToAI !== undefined ? { sendToAI } : {} };
+        }
+        return { id, label, kind: "text", ...sendToAI !== undefined ? { sendToAI } : {} };
       });
-      return { op: "apply_starter", preset: "dnd", fields };
+      return { op: "apply_starter", preset, fields };
     }
     case "update_field": {
       const id = safeId(raw.id);
@@ -2891,20 +2551,30 @@ function applyStatEdit(state, edit, at) {
         for (const f of stats.fields)
           f.aliases = f.aliases.filter((a) => normalize(a) !== key);
         const sent = active.filter((f) => f.sendToAI).length;
-        const field = {
+        const wantSend = spec.sendToAI !== undefined ? spec.sendToAI : true;
+        const field = spec.kind === "number" ? {
           id: spec.id,
           label: spec.label,
           kind: "number",
-          min: spec.min,
-          max: spec.max,
-          start: spec.start,
-          sendToAI: sent < STATS_MAX_SENT_FIELDS,
+          min: spec.min ?? STATS_DEFAULT_MIN,
+          max: spec.max ?? STATS_DEFAULT_MAX,
+          start: spec.start ?? STATS_DEFAULT_START,
+          sendToAI: wantSend && sent < STATS_MAX_SENT_FIELDS,
+          aliases: []
+        } : {
+          id: spec.id,
+          label: spec.label,
+          kind: "text",
+          sendToAI: wantSend && sent < STATS_MAX_SENT_FIELDS,
           aliases: []
         };
         stats.fields.push(field);
-        for (const ch of stats.characters) {
-          if (!ch.values[field.id]) {
-            ch.values[field.id] = { value: spec.start, by: "user", at, updated: false };
+        if (field.kind === "number") {
+          const startVal = field.start ?? STATS_DEFAULT_START;
+          for (const ch of stats.characters) {
+            if (!ch.values[field.id]) {
+              ch.values[field.id] = { value: startVal, by: "user", at, updated: false };
+            }
           }
         }
       }
@@ -3064,6 +2734,416 @@ function validateStatsState(raw) {
     return { name, values };
   });
   return { fields, characters };
+}
+
+// src/personal-settings.ts
+var SYNTAX_TOKEN = "[[phone_syntax]]";
+var emptyPersonal = () => ({ autoStartNewChats: false, autoStartSince: 0, revision: 0, presets: [], statsPresets: [], wordings: { main: [], helper: [] }, selected: { main: "default", helper: "default" } });
+function validateStatsPresetFields(value) {
+  if (!Array.isArray(value) || !value.length || value.length > STATS_MAX_FIELDS)
+    throw Error("Add at least one stat field first.");
+  const seen = new Set;
+  const out = [];
+  for (const raw of value) {
+    if (!isRecord(raw) || raw.kind !== "number" && raw.kind !== "text")
+      throw Error("Invalid stat field.");
+    const label = typeof raw.label === "string" ? raw.label.trim().replace(/\s+/g, " ") : "";
+    if (!label || label.length > 24 || /[\r\n<>|:]/.test(label))
+      throw Error("Invalid stat field label.");
+    const key = label.toLowerCase();
+    if (seen.has(key))
+      continue;
+    seen.add(key);
+    const sendToAI = typeof raw.sendToAI === "boolean" ? raw.sendToAI : undefined;
+    if (raw.kind === "number") {
+      const min = typeof raw.min === "number" && Number.isFinite(raw.min) ? Math.trunc(raw.min) : STATS_DEFAULT_MIN;
+      const max = typeof raw.max === "number" && Number.isFinite(raw.max) ? Math.trunc(raw.max) : STATS_DEFAULT_MAX;
+      if (min > max)
+        throw Error("Stat min cannot exceed max.");
+      const start = typeof raw.start === "number" && Number.isFinite(raw.start) ? Math.trunc(raw.start) : Math.max(min, Math.min(max, STATS_DEFAULT_START));
+      if (start < min || start > max)
+        throw Error("Stat start must be between min and max.");
+      out.push({ label, kind: "number", min, max, start, ...sendToAI !== undefined ? { sendToAI } : {} });
+    } else
+      out.push({ label, kind: "text", ...sendToAI !== undefined ? { sendToAI } : {} });
+  }
+  if (!out.length)
+    throw Error("Add at least one stat field first.");
+  return out;
+}
+var presetSnapshot = (s) => ({ apps: { ...s.apps }, enabled: { ...s.enabled }, notesPerSection: s.notesPerSection, logLines: s.logLines, keepTrackers: s.keepTrackers, keepTexts: s.keepTexts, aiPlayerTexts: s.aiPlayerTexts, allowAIUserEdits: s.allowAIUserEdits });
+function validatePreset(value) {
+  const required = ["apps", "enabled", "notesPerSection", "logLines", "keepTrackers", "keepTexts"], optional = ["aiPlayerTexts", "allowAIUserEdits"];
+  if (!isRecord(value) || required.some((k) => !Object.hasOwn(value, k)) || Object.keys(value).some((k) => ![...required, ...optional].includes(k)) || optional.some((k) => Object.hasOwn(value, k) && typeof value[k] !== "boolean"))
+    throw Error("Invalid preset");
+  const { apps, enabled } = value;
+  if (!isRecord(apps) || ALL_APPS.some((k) => typeof apps[k] !== "boolean" && !((k === "Calendar" || k === "Stats") && apps[k] === undefined)) || !isRecord(enabled) || SWITCHES.some((k) => typeof enabled[k] !== "boolean" && !(enabled[k] === undefined && [...WEATHER_EXTRAS, "weather.temperature", "calendar", "stats"].includes(k))))
+    throw Error("Invalid preset");
+  const settings = presetSnapshot(readSettings(value));
+  for (const key of ["aiPlayerTexts", "allowAIUserEdits"])
+    if (!Object.hasOwn(value, key))
+      delete settings[key];
+  return settings;
+}
+function builtInPresets() {
+  const minimal = defaults();
+  for (const app of ALL_APPS)
+    minimal.apps[app] = ["Scene", "Weather", "Messages"].includes(app);
+  return [{ id: "default", name: "Default", settings: presetSnapshot(defaults()) }, { id: "minimal", name: "Minimal", settings: presetSnapshot(minimal) }];
+}
+function name(value) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\r\n<>]/.test(value))
+    throw Error("Use a name of 1 to 40 characters.");
+  return value.trim();
+}
+function target(value) {
+  if (value !== "main" && value !== "helper")
+    throw Error("Invalid wording");
+  return value;
+}
+var validWording = (value) => typeof value === "string" && !!value.trim() && value.length <= 4000;
+function readPersonal(value, warn = () => {}) {
+  const out = emptyPersonal();
+  if (!isRecord(value))
+    return out;
+  out.autoStartNewChats = value.autoStartNewChats === true;
+  out.autoStartSince = typeof value.autoStartSince === "number" && Number.isFinite(value.autoStartSince) ? Math.max(0, value.autoStartSince) : 0;
+  out.revision = Number.isSafeInteger(value.revision) && Number(value.revision) >= 0 ? Number(value.revision) : 0;
+  if (Array.isArray(value.presets))
+    for (const p of value.presets.slice(0, 20))
+      try {
+        if (!isRecord(p) || typeof p.id !== "string" || ["default", "minimal"].includes(p.id) || out.presets.some((x) => x.id === p.id))
+          throw Error();
+        out.presets.push({ id: p.id, name: name(p.name), settings: validatePreset(p.settings) });
+      } catch {
+        warn("Lumi Phone Tracker: invalid saved preset ignored.");
+      }
+  if (Array.isArray(value.statsPresets))
+    for (const sp of value.statsPresets.slice(0, 20))
+      try {
+        if (!isRecord(sp) || typeof sp.id !== "string" || ["dnd", "romance", "survival"].includes(sp.id) || out.statsPresets.some((x) => x.id === sp.id))
+          throw Error();
+        out.statsPresets.push({ id: sp.id, name: name(sp.name), fields: validateStatsPresetFields(sp.fields) });
+      } catch {
+        warn("Lumi Phone Tracker: invalid saved stats preset ignored.");
+      }
+  for (const t of ["main", "helper"]) {
+    if (isRecord(value.wordings) && Array.isArray(value.wordings[t]))
+      for (const w of value.wordings[t].slice(0, 10)) {
+        if (!isRecord(w) || typeof w.id !== "string" || w.id === "default" || out.wordings[t].some((x) => x.id === w.id))
+          continue;
+        try {
+          out.wordings[t].push({ id: w.id, name: name(w.name), text: validWording(w.text) ? w.text : "" });
+        } catch {
+          continue;
+        }
+      }
+    const selected = isRecord(value.selected) ? value.selected[t] : undefined;
+    if (typeof selected === "string" && out.wordings[t].some((w) => w.id === selected))
+      out.selected[t] = selected;
+    if (out.selected[t] !== "default" && !validWording(out.wordings[t].find((w) => w.id === out.selected[t])?.text)) {
+      out.selected[t] = "default";
+      warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
+    }
+  }
+  return out;
+}
+function selectedWording(p, t) {
+  return p.wordings[t].find((w) => w.id === p.selected[t])?.text;
+}
+var idSeq = 0;
+var fallbackId = () => "p-" + Date.now().toString(36) + "-" + (++idSeq).toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+
+class PersonalStore {
+  queues = new Map;
+  io;
+  constructor(io) {
+    this.io = { ...io, uuid: io.uuid ?? fallbackId };
+  }
+  serial(user, action) {
+    if (!user.trim())
+      return Promise.reject(Error("Missing user"));
+    const task = (this.queues.get(user) ?? Promise.resolve()).catch(() => {}).then(action);
+    this.queues.set(user, task);
+    const done = () => {
+      if (this.queues.get(user) === task)
+        this.queues.delete(user);
+    };
+    task.then(done, done);
+    return task;
+  }
+  read(user) {
+    return this.serial(user, async () => readPersonal(await this.io.read(user), this.io.warn));
+  }
+  update(user, revision, change, snapshot) {
+    return this.serial(user, async () => {
+      const p = readPersonal(await this.io.read(user), this.io.warn);
+      if (p.revision !== revision && !(isRecord(change) && change.kind === "wording_select" && change.id === "default"))
+        throw Error("Your saved choices changed. Reopen this section.");
+      if (!isRecord(change))
+        throw Error("Invalid change");
+      if (change.kind === "preset_save") {
+        if (!snapshot)
+          throw Error("Open a chat first.");
+        if (p.presets.length >= 20)
+          throw Error("You can save up to 20 presets.");
+        const title = name(change.name);
+        if ([...builtInPresets(), ...p.presets].some((x) => x.name.toLowerCase() === title.toLowerCase()))
+          throw Error("Choose a different name.");
+        p.presets.push({ id: this.io.uuid(), name: title, settings: presetSnapshot(snapshot) });
+      } else if (change.kind === "auto_start") {
+        if (typeof change.value !== "boolean")
+          throw Error("Invalid change");
+        if (change.value && !p.autoStartNewChats)
+          p.autoStartSince = Math.floor(Date.now() / 1000);
+        p.autoStartNewChats = change.value;
+      } else if (change.kind === "preset_update") {
+        if (!snapshot)
+          throw Error("Open a chat first.");
+        const item = p.presets.find((x) => x.id === change.id);
+        if (!item)
+          throw Error("Built-in presets are read-only.");
+        item.settings = presetSnapshot(snapshot);
+      } else if (change.kind === "preset_rename" || change.kind === "preset_delete") {
+        const i = p.presets.findIndex((x) => x.id === change.id);
+        if (i < 0)
+          throw Error("Built-in presets are read-only.");
+        if (change.kind === "preset_delete")
+          p.presets.splice(i, 1);
+        else {
+          const title = name(change.name);
+          if ([...builtInPresets(), ...p.presets].some((x) => x.id !== change.id && x.name.toLowerCase() === title.toLowerCase()))
+            throw Error("Choose a different name.");
+          p.presets[i].name = title;
+        }
+      } else if (change.kind === "wording_select") {
+        const t = target(change.target);
+        if (change.id !== "default" && !p.wordings[t].some((w) => w.id === change.id))
+          throw Error("Wording not found.");
+        p.selected[t] = String(change.id);
+      } else if (change.kind === "wording_save") {
+        const t = target(change.target);
+        if (!validWording(change.text)) {
+          this.io.warn("Lumi Phone Tracker: invalid prompt wording; using Default.");
+          p.selected[t] = "default";
+        } else {
+          const title = name(change.name);
+          const old = p.wordings[t].find((w) => w.id === change.id);
+          if (change.id === "default")
+            throw Error("Default wording is read-only. Copy it first.");
+          if (p.wordings[t].some((w) => w.id !== change.id && w.name.toLowerCase() === title.toLowerCase()) || title.toLowerCase() === "default")
+            throw Error("Choose a different name.");
+          if (old) {
+            old.name = title;
+            old.text = change.text;
+          } else {
+            if (p.wordings.main.length + p.wordings.helper.length >= 10)
+              throw Error("You can save up to 10 custom wordings.");
+            const w = { id: this.io.uuid(), name: title, text: change.text };
+            p.wordings[t].push(w);
+            p.selected[t] = w.id;
+          }
+        }
+      } else if (change.kind === "wording_delete") {
+        const t = target(change.target), i = p.wordings[t].findIndex((w) => w.id === change.id);
+        if (i < 0)
+          throw Error("Default wording is read-only.");
+        p.wordings[t].splice(i, 1);
+        if (p.selected[t] === change.id)
+          p.selected[t] = "default";
+      } else if (change.kind === "stats_preset_save") {
+        if (p.statsPresets.length >= 20)
+          throw Error("You can save up to 20 stats presets.");
+        const title = name(change.name);
+        if (["d&d-style", "visual novel / romance", "survival"].includes(title.toLowerCase()) || p.statsPresets.some((x) => x.name.toLowerCase() === title.toLowerCase()))
+          throw Error("Choose a different name.");
+        p.statsPresets.push({ id: this.io.uuid(), name: title, fields: validateStatsPresetFields(change.fields) });
+      } else if (change.kind === "stats_preset_update") {
+        const item = p.statsPresets.find((x) => x.id === change.id);
+        if (!item)
+          throw Error("Built-in starters are read-only.");
+        item.fields = validateStatsPresetFields(change.fields);
+      } else if (change.kind === "stats_preset_rename" || change.kind === "stats_preset_delete") {
+        const i = p.statsPresets.findIndex((x) => x.id === change.id);
+        if (i < 0)
+          throw Error("Built-in starters are read-only.");
+        if (change.kind === "stats_preset_delete")
+          p.statsPresets.splice(i, 1);
+        else {
+          const title = name(change.name);
+          if (["d&d-style", "visual novel / romance", "survival"].includes(title.toLowerCase()) || p.statsPresets.some((x) => x.id !== change.id && x.name.toLowerCase() === title.toLowerCase()))
+            throw Error("Choose a different name.");
+          p.statsPresets[i].name = title;
+        }
+      } else
+        throw Error("Invalid change");
+      p.revision++;
+      await this.io.write(user, p);
+      return p;
+    });
+  }
+}
+
+// src/story-clock.ts
+function sceneText(doc, key) {
+  if (doc.trackingEnabled === false || !doc.settings.apps.Scene || !doc.settings.enabled[`scene.${key}`])
+    return "";
+  const value = doc.state.scene[key]?.value;
+  return typeof value === "string" ? value : "";
+}
+function storyClock(doc) {
+  return { date: sceneText(doc, "date"), time: sceneText(doc, "time") };
+}
+
+// src/calendar.ts
+var CALENDAR_CAP = 30;
+var CALENDAR_FIELDS = ["date", "time", "alarm", "completed"];
+function validateCalendar(raw, user = false) {
+  if (isRecord(raw))
+    raw = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === "string" ? normalSpaces(v) : v]));
+  if (!isRecord(raw) || Object.keys(raw).some((k) => !["name", ...CALENDAR_FIELDS, ...!user ? ["evidence"] : []].includes(k)))
+    throw Error("Invalid calendar event");
+  const out = { name: recordText(raw.name, 100, 16) };
+  for (const f of ["date", "time"])
+    if (raw[f] !== undefined)
+      out[f] = user && raw[f] === "" ? "" : recordText(raw[f], 80);
+  for (const f of ["alarm", "completed"])
+    if (raw[f] !== undefined) {
+      if (typeof raw[f] !== "boolean")
+        throw Error("Invalid calendar flag");
+      out[f] = raw[f];
+    }
+  if (raw.evidence !== undefined)
+    out.evidence = recordText(raw.evidence, 800);
+  if (!user && !CALENDAR_FIELDS.some((f) => out[f] !== undefined))
+    throw Error("Calendar event needs a changed field");
+  if (!user && (out.alarm !== undefined || out.completed !== undefined) && !out.evidence)
+    throw Error("Calendar alarm/completion needs evidence");
+  return out;
+}
+function calendarLine(raw, done = false) {
+  const chunks = raw.split(" ~ ");
+  if (chunks.length > 2)
+    throw Error("Invalid calendar evidence");
+  let evidence;
+  if (chunks[1] !== undefined) {
+    const q = JSON.parse(chunks[1]);
+    evidence = recordText(q, 800);
+  }
+  const parts = chunks[0].split(" | "), data = { name: parts.shift(), ...evidence ? { evidence } : {} };
+  if (done) {
+    if (parts.length)
+      throw Error("Invalid completion");
+    data.completed = true;
+  } else
+    for (const part of parts) {
+      const i = part.indexOf("="), field = part.slice(0, i);
+      if (i < 1 || !["date", "time", "alarm"].includes(field) || Object.hasOwn(data, field))
+        throw Error("Invalid calendar field");
+      const value = part.slice(i + 1);
+      if (field === "alarm") {
+        if (!["on", "off"].includes(value))
+          throw Error("Invalid alarm");
+        data.alarm = value === "on";
+      } else
+        data[field] = value;
+    }
+  return validateCalendar(data);
+}
+function applyCalendar(doc, updates, at, prose, tombstones, reserved) {
+  const entries = doc.state.calendar ?? (doc.state.calendar = []);
+  for (const update of updates) {
+    const key = normalize(update.name), rejected = JSON.stringify([at.id, at.variant, "calendar", update]);
+    if (tombstones.has(`calendar/${key}`) || doc.rejected.includes(rejected))
+      continue;
+    const old = entries.find((e) => normalize(e.name) === key);
+    if (!old && update.completed !== undefined)
+      continue;
+    const waiting = [...reserved].filter((k) => !tombstones.has(`calendar/${k}`) && !entries.some((e) => normalize(e.name) === k)).length;
+    if (!old && (entries.length >= CALENDAR_CAP || !reserved.has(key) && entries.length + waiting >= CALENDAR_CAP)) {
+      const notice = `Calendar is full (${CALENDAR_CAP}/${CALENDAR_CAP}). Delete an event to make room.`;
+      if (!doc.state.notices.includes(notice))
+        doc.state.notices.push(notice);
+      doc.rejected.push(rejected);
+      continue;
+    }
+    const accepted = {};
+    for (const f of CALENDAR_FIELDS) {
+      const value = update[f];
+      if (value === undefined)
+        continue;
+      if ((f === "alarm" || f === "completed") && (!update.evidence || !normalSpaces(prose).includes(normalSpaces(update.evidence)) || !(f === "alarm" ? /alarm|remind/i : /complet|finish|done|cancel|happen|held|reopen|pending/i).test(update.evidence)))
+        continue;
+      if (fieldAllows(doc, { target: "calendar", name: update.name, field: f }, value, at, prose, update.evidence))
+        Object.assign(accepted, { [f]: value });
+    }
+    if (!Object.keys(accepted).length)
+      continue;
+    if (old) {
+      if (Object.entries(accepted).some(([k, v]) => old[k] !== v))
+        Object.assign(old, accepted, { at, by: "ai", updated: true });
+    } else
+      entries.push({ name: update.name, date: "", time: "", alarm: false, completed: false, at, by: "ai", updated: false, ...accepted });
+  }
+}
+function calendarEdit(state, edit, tombstones) {
+  if (edit.target !== "calendar")
+    return false;
+  const name = recordText(typeof edit.name === "string" ? normalSpaces(edit.name) : edit.name, 100, 16), key = normalize(name), entries = state.calendar ?? (state.calendar = []), old = entries.find((e) => normalize(e.name) === key);
+  if (edit.remove) {
+    state.calendar = entries.filter((e) => e !== old);
+    tombstones.add(`calendar/${key}`);
+    return true;
+  }
+  const newName = edit.rename === undefined ? name : recordText(normalSpaces(edit.rename), 100, 16), newKey = normalize(newName);
+  if (newKey !== key && entries.some((e) => normalize(e.name) === newKey))
+    throw Error("An event with that name already exists.");
+  const patch = validateCalendar({ ...isRecord(edit.value) ? edit.value : {}, name: newName }, true);
+  if (!old && entries.length >= CALENDAR_CAP)
+    throw Error("This app is full. Delete an event to make room.");
+  const e = { date: old?.date ?? "", time: old?.time ?? "", alarm: old?.alarm ?? false, completed: old?.completed ?? false, at: { id: `edit:${edit.id}`, index: edit.index, variant: "user" }, by: edit.source ? "ai" : "user", updated: !!old, ...patch };
+  if (old)
+    Object.assign(old, e);
+  else
+    entries.push(e);
+  if (newKey !== key)
+    tombstones.add(`calendar/${key}`);
+  tombstones.delete(`calendar/${newKey}`);
+  return true;
+}
+function minutes(text) {
+  const value = text.trim().toLowerCase();
+  let m = value.match(/^(\d{1,2})(?::([0-5]\d))?\s*(am|pm)$/);
+  if (m) {
+    const h = Number(m[1]);
+    return h >= 1 && h <= 12 ? (h % 12 + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] ?? 0) : null;
+  }
+  m = value.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function isoDate(s) {
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m)
+    return false;
+  const y = +m[1], month = +m[2], day = +m[3], days = [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
+}
+function alarmStatus(event, clock) {
+  if (event.completed)
+    return "Completed";
+  if (!event.alarm)
+    return "Event";
+  if (!event.date || !event.time || !clock.date || !clock.time)
+    return "Waiting for story time";
+  if (normalize(event.date) === normalize(clock.date)) {
+    const target = minutes(event.time), now = minutes(clock.time);
+    if (target !== null && now !== null)
+      return now >= target ? "Due in story" : "Upcoming";
+    return normalize(event.time) === normalize(clock.time) ? "Due in story" : "Waiting for story time";
+  }
+  if (isoDate(event.date) && isoDate(clock.date))
+    return clock.date > event.date ? "Due in story" : "Upcoming";
+  return "Waiting for story date";
 }
 
 // src/wording.ts
