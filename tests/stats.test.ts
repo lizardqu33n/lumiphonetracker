@@ -468,3 +468,54 @@ describe("Stats app — Parts (a) and (b)", () => {
     expect(noMacrosBundle).toContain("if (s.enabled.stats)");
   });
 });
+
+  test("Romance, Survival, and custom Stats presets work and persist per user", async () => {
+    const doc = baseDoc();
+    doc.manualEdits.push({
+      id: "st-rom",
+      at: { index: 0, variant: "a", id: "m1" },
+      target: "stat",
+      value: {
+        op: "apply_starter",
+        preset: "romance",
+        fields: ROMANCE_STARTER_SPEC.map((f, i) => ({ id: `rom${i}`, ...f })),
+      },
+    });
+    const s1 = rebuildDoc(doc);
+    expect(s1.state.stats?.fields.map(f => f.label)).toEqual(["Affection", "Trust", "Tension", "Chemistry", "Comfort"]);
+
+    const doc2 = baseDoc();
+    doc2.manualEdits.push({
+      id: "st-surv",
+      at: { index: 0, variant: "a", id: "m1" },
+      target: "stat",
+      value: {
+        op: "apply_starter",
+        preset: "survival",
+        fields: SURVIVAL_STARTER_SPEC.map((f, i) => ({ id: `surv${i}`, ...f })),
+      },
+    });
+    const s2 = rebuildDoc(doc2);
+    expect(s2.state.stats?.fields.map(f => f.label)).toEqual(["Health", "Hunger", "Thirst", "Stamina", "Warmth", "Morale"]);
+
+    const mem = new Map<string, unknown>();
+    const store = new PersonalStore({
+      read: async u => mem.get(u),
+      write: async (u, v) => { mem.set(u, structuredClone(v)); },
+      warn: () => {},
+    });
+    let p = await store.read("u1");
+    expect(p.statsPresets).toEqual([]);
+    p = await store.update("u1", p.revision, {
+      kind: "stats_preset_save",
+      name: "Cozy Cafe",
+      fields: [{ label: "Energy", kind: "number", min: 0, max: 100, start: 80 }, { label: "Role", kind: "text" }],
+    });
+    expect(p.statsPresets).toHaveLength(1);
+    expect(p.statsPresets[0].name).toBe("Cozy Cafe");
+    const pid = p.statsPresets[0].id;
+    p = await store.update("u1", p.revision, { kind: "stats_preset_rename", id: pid, name: "Cozy Bakery" });
+    expect(p.statsPresets[0].name).toBe("Cozy Bakery");
+    p = await store.update("u1", p.revision, { kind: "stats_preset_delete", id: pid });
+    expect(p.statsPresets).toEqual([]);
+  });

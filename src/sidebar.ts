@@ -150,7 +150,7 @@ export class Sidebar {
         details.dataset.section = key;
         details.open = this.open.has(key);
         const summary=node("summary","lpt-side-summary");
-        const icon=node("img","lpt-side-icon");icon.src=key==="setup"?CONTACT_ICONS.wizard:key==="presets"?CONTACT_ICONS.profile:UI_ICONS[({apps:"apps",tracking:"track",source:"helper",appearance:"look",advanced:"advanced"} as Record<string,UIIconName>)[key]??"advanced"];icon.alt="";icon.setAttribute("aria-hidden","true");icon.draggable=false;
+        const icon=node("img","lpt-side-icon");icon.src=key==="setup"?CONTACT_ICONS.wizard:key==="presets"?CONTACT_ICONS.profile:UI_ICONS[({apps:"apps",tracking:"track",source:"helper",prompts:"helper",appearance:"look",advanced:"advanced"} as Record<string,UIIconName>)[key]??"advanced"];icon.alt="";icon.setAttribute("aria-hidden","true");icon.draggable=false;
         summary.append(icon,node("span","lpt-side-heading",title),node("small","lpt-side-scope",scope));
         let helpBox: HTMLElement | null = null;
         if (help) {
@@ -303,7 +303,7 @@ export class Sidebar {
         }setup.append(this.setup.root);
         this.appearance();
         const presets=this.section("presets","Settings profiles","All chats","Save up to 20 profiles for switches, limits, and AI permissions. Applying a profile keeps your story data and hidden apps.");presets.append(this.personal.presets);
-        const prompts=this.section("prompts","Prompts","All chats","Edit how the AI is instructed to fill each tracker section. Copy Default to edit; keep [[phone_syntax]] for the protected format.");prompts.append(this.personal.wording);
+        const prompts=this.section("prompts","Prompts","All chats","Edit or reorder how the AI is instructed to fill each tracker section. Copy Default to edit.");prompts.append(this.personal.wording);
         const advanced = this.section("advanced", "Advanced", "This chat");
         if (this.doc) {
             const numbers=node("div","lpt-side-numbers");advanced.append(numbers);

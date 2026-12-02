@@ -136,7 +136,7 @@ export class PersonalControls {
     head.append(info,headActions);card.append(head);
     if(expanded){
      const drawer=el("div","lpt-wording-block-drawer");
-     if(isReadOnly)drawer.append(el("p","lpt-side-help","Default is read-only. Click Copy Default above to edit."));
+     if(isReadOnly){const ro=el("div","lpt-wording-ro-bar");ro.append(el("span","lpt-side-help","Default is read-only."));this.button(ro,"Copy & edit",()=>{this.copy=true;this.choice="new";this.title="";this.text=this.templates[this.target];this.preview="";this.count="";this.render();},this.p.wordings.main.length+this.p.wordings.helper.length>=10);drawer.append(ro);}
      const wrap=el("div","lpt-wording-editor-wrap");
      const area=el("textarea","lpt-wording-block-editor");area.value=block.body;area.maxLength=3500;area.readOnly=isReadOnly;area.disabled=this.pending;area.setAttribute("aria-label",`${block.title} wording`);
      const syncBlock=(val:string)=>{
@@ -165,7 +165,7 @@ export class PersonalControls {
   }
   this.wording.append(list,note);
  } else {
-  if(isReadOnly)this.wording.append(el("p","lpt-side-help","Default is read-only. Click Copy Default to edit."));
+  if(isReadOnly){const ro=el("div","lpt-wording-ro-bar");ro.append(el("span","lpt-side-help","Default is read-only."));this.button(ro,"Copy & edit",()=>{this.copy=true;this.choice="new";this.title="";this.text=this.templates[this.target];this.preview="";this.count="";this.render();},this.p.wordings.main.length+this.p.wordings.helper.length>=10);this.wording.append(ro);}
   const fullWrap=el("div","lpt-wording-editor-wrap");
   const editor=el("textarea","lpt-wording-editor");editor.value=stripSyntaxToken(this.text);editor.maxLength=3950;editor.readOnly=isReadOnly;editor.disabled=this.pending;editor.setAttribute("aria-label","Wording text");
   const syncFull=(val:string)=>{
@@ -191,7 +191,8 @@ export class PersonalControls {
  this.wording.append(el("p","lpt-wording-count",this.count));const pre=el("pre","lpt-wording-preview",this.preview);pre.hidden=!this.preview;this.wording.append(pre,el("p","lpt-personal-status",this.error));
  }
  private openExpandedEditor(title:string,value:string,maxLength:number,readOnly:boolean,onChange:(val:string)=>void):void {
-  document.body.querySelector(".lpt-wording-modal-backdrop")?.remove();
+  const host=this.wording.closest(".lpt-sidebar-mount")??this.wording.closest(".lpt-sidebar")??document.body;
+  host.querySelector(".lpt-wording-modal-backdrop")?.remove();
   const backdrop=el("div","lpt-wording-modal-backdrop lpt-sidebar");
   const modal=el("div","lpt-wording-modal");modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-label",`${title} editor`);
 
@@ -199,7 +200,20 @@ export class PersonalControls {
   head.append(el("span","lpt-wording-modal-title",title));
   const close=()=>{backdrop.remove();document.removeEventListener("keydown",onKey);};
   const closeBtn=el("button","lpt-wording-modal-close");closeBtn.type="button";closeBtn.setAttribute("aria-label","Close expanded editor");closeBtn.title="Close";closeBtn.append(collapseIcon());closeBtn.addEventListener("click",close);
-  head.append(closeBtn);
+  const headBtns=el("div","lpt-wording-modal-head-btns");
+  if(readOnly&&this.p.wordings.main.length+this.p.wordings.helper.length<10){
+   const copyEdit=el("button","lpt-personal-button","Copy & edit");copyEdit.type="button";
+   copyEdit.addEventListener("click",()=>{
+    this.copy=true;this.choice="new";this.title="";this.text=this.templates[this.target];this.preview="";this.count="";
+    readOnly=false;area.readOnly=false;replaceInput.disabled=false;replaceInput.placeholder="Replace with...";doReplace.disabled=false;doReplaceAll.disabled=false;
+    copyEdit.remove();
+    this.render();
+    area.focus();
+   });
+   headBtns.append(copyEdit);
+  }
+  headBtns.append(closeBtn);
+  head.append(headBtns);
 
   const toolbar=el("div","lpt-wording-modal-toolbar");
   const findBtn=el("button","lpt-wording-tool-btn");findBtn.type="button";findBtn.append(searchIcon(),el("span","","Find"));
@@ -323,7 +337,7 @@ export class PersonalControls {
   modal.append(head,toolbar,findPanel,area);backdrop.append(modal);
   backdrop.addEventListener("click",e=>{if(e.target===backdrop)close();});
   document.addEventListener("keydown",onKey);
-  document.body.append(backdrop);
-  area.focus();
+  host.append(backdrop);
+  if(!readOnly)area.focus();
  }
 }

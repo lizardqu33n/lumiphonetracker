@@ -4680,3 +4680,27 @@
   padding: 2px 4px;
   text-align: center;
 }
+.lpt-stats-starter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-preset-select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.lpt-stats-presets-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lpt-stats-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-stats-preset-status {
+  margin: 0;
+}

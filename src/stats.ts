@@ -62,13 +62,22 @@ export interface StatPatch {
 
 export type StatEditAction =
   | { op: "add_field"; id: string; label: string; kind: StatKind; min?: number; max?: number; start?: number; sendToAI?: boolean }
-  | { op: "apply_starter"; preset: "dnd"; fields: Array<{ id: string; label: string; kind: "number"; min: number; max: number; start: number }> }
+  | { op: "apply_starter"; preset: "dnd" | "romance" | "survival" | "custom"; fields: Array<{ id: string; label: string; kind: StatKind; min?: number; max?: number; start?: number; sendToAI?: boolean }> }
   | { op: "update_field"; id: string; label?: string; min?: number; max?: number; start?: number; sendToAI?: boolean }
   | { op: "remove_field"; id: string }
   | { op: "reorder_fields"; order: string[] }
   | { op: "track_character"; name: string }
   | { op: "untrack_character"; name: string }
   | { op: "set_value"; name: string; fieldId: string; value: number | string };
+
+export interface StarterFieldSpec {
+  label: string;
+  kind: StatKind;
+  min?: number;
+  max?: number;
+  start?: number;
+  sendToAI?: boolean;
+}
 
 export const DND_STARTER_SPEC: ReadonlyArray<{ label: string; kind: "number"; min: number; max: number; start: number }> = [
   { label: "Level", kind: "number", min: 1, max: 20, start: 1 },
@@ -78,6 +87,29 @@ export const DND_STARTER_SPEC: ReadonlyArray<{ label: string; kind: "number"; mi
   { label: "Intelligence", kind: "number", min: 1, max: 20, start: 10 },
   { label: "Wisdom", kind: "number", min: 1, max: 20, start: 10 },
   { label: "Charisma", kind: "number", min: 1, max: 20, start: 10 },
+];
+
+export const ROMANCE_STARTER_SPEC: ReadonlyArray<{ label: string; kind: "number"; min: number; max: number; start: number }> = [
+  { label: "Affection", kind: "number", min: 0, max: 100, start: 20 },
+  { label: "Trust", kind: "number", min: 0, max: 100, start: 25 },
+  { label: "Tension", kind: "number", min: 0, max: 100, start: 10 },
+  { label: "Chemistry", kind: "number", min: 0, max: 100, start: 25 },
+  { label: "Comfort", kind: "number", min: 0, max: 100, start: 30 },
+];
+
+export const SURVIVAL_STARTER_SPEC: ReadonlyArray<{ label: string; kind: "number"; min: number; max: number; start: number }> = [
+  { label: "Health", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Hunger", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Thirst", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Stamina", kind: "number", min: 0, max: 100, start: 100 },
+  { label: "Warmth", kind: "number", min: 0, max: 100, start: 80 },
+  { label: "Morale", kind: "number", min: 0, max: 100, start: 75 },
+];
+
+export const STATS_STARTERS: ReadonlyArray<{ id: "dnd" | "romance" | "survival"; name: string; fields: ReadonlyArray<StarterFieldSpec> }> = [
+  { id: "dnd", name: "D&D-style", fields: DND_STARTER_SPEC },
+  { id: "romance", name: "Visual novel / Romance", fields: ROMANCE_STARTER_SPEC },
+  { id: "survival", name: "Survival", fields: SURVIVAL_STARTER_SPEC },
 ];
 
 export const emptyStatsState = (): StatsState => ({ fields: [], characters: [] });
@@ -415,21 +447,26 @@ export function validateStatAction(raw: unknown): StatEditAction {
       return { op: "add_field", id, label, kind, ...(sendToAI !== undefined ? { sendToAI } : {}) };
     }
     case "apply_starter": {
-      if (raw.preset !== "dnd" || !Array.isArray(raw.fields) || !raw.fields.length || raw.fields.length > STATS_MAX_FIELDS) {
+      const preset = raw.preset;
+      if ((preset !== "dnd" && preset !== "romance" && preset !== "survival" && preset !== "custom") || !Array.isArray(raw.fields) || !raw.fields.length || raw.fields.length > STATS_MAX_FIELDS) {
         throw new Error("Invalid starter sheet");
       }
       const fields = raw.fields.map(f => {
-        if (!isRecord(f) || f.kind !== "number") throw new Error("Invalid starter field");
+        if (!isRecord(f) || (f.kind !== "number" && f.kind !== "text")) throw new Error("Invalid starter field");
         const id = safeId(f.id);
         const label = safeLabel(f.label);
-        const min = safeInt(f.min, 1);
-        const max = safeInt(f.max, 20);
-        if (min > max) throw new Error("Stat min cannot exceed max");
-        const start = safeInt(f.start, min);
-        if (start < min || start > max) throw new Error("Stat start must be between min and max");
-        return { id, label, kind: "number" as const, min, max, start };
+        const sendToAI = typeof f.sendToAI === "boolean" ? f.sendToAI : undefined;
+        if (f.kind === "number") {
+          const min = safeInt(f.min, STATS_DEFAULT_MIN);
+          const max = safeInt(f.max, STATS_DEFAULT_MAX);
+          if (min > max) throw new Error("Stat min cannot exceed max");
+          const start = safeInt(f.start, Math.max(min, Math.min(max, STATS_DEFAULT_START)));
+          if (start < min || start > max) throw new Error("Stat start must be between min and max");
+          return { id, label, kind: "number" as const, min, max, start, ...(sendToAI !== undefined ? { sendToAI } : {}) };
+        }
+        return { id, label, kind: "text" as const, ...(sendToAI !== undefined ? { sendToAI } : {}) };
       });
-      return { op: "apply_starter", preset: "dnd", fields };
+      return { op: "apply_starter", preset, fields };
     }
     case "update_field": {
       const id = safeId(raw.id);
@@ -556,20 +593,32 @@ export function applyStatEdit(state: State, edit: ManualEdit, at: Origin): void 
         if (stats.fields.some(f => f.id === spec.id) || active.some(f => normalize(f.label) === key)) continue;
         for (const f of stats.fields) f.aliases = f.aliases.filter(a => normalize(a) !== key);
         const sent = active.filter(f => f.sendToAI).length;
-        const field: StatField = {
-          id: spec.id,
-          label: spec.label,
-          kind: "number",
-          min: spec.min,
-          max: spec.max,
-          start: spec.start,
-          sendToAI: sent < STATS_MAX_SENT_FIELDS,
-          aliases: [],
-        };
+        const wantSend = spec.sendToAI !== undefined ? spec.sendToAI : true;
+        const field: StatField = spec.kind === "number"
+          ? {
+              id: spec.id,
+              label: spec.label,
+              kind: "number",
+              min: spec.min ?? STATS_DEFAULT_MIN,
+              max: spec.max ?? STATS_DEFAULT_MAX,
+              start: spec.start ?? STATS_DEFAULT_START,
+              sendToAI: wantSend && sent < STATS_MAX_SENT_FIELDS,
+              aliases: [],
+            }
+          : {
+              id: spec.id,
+              label: spec.label,
+              kind: "text",
+              sendToAI: wantSend && sent < STATS_MAX_SENT_FIELDS,
+              aliases: [],
+            };
         stats.fields.push(field);
-        for (const ch of stats.characters) {
-          if (!ch.values[field.id]) {
-            ch.values[field.id] = { value: spec.start, by: "user", at, updated: false };
+        if (field.kind === "number") {
+          const startVal = field.start ?? STATS_DEFAULT_START;
+          for (const ch of stats.characters) {
+            if (!ch.values[field.id]) {
+              ch.values[field.id] = { value: startVal, by: "user", at, updated: false };
+            }
           }
         }
       }

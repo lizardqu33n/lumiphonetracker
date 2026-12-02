@@ -1,7 +1,8 @@
 import {storyClock,sceneText} from "./story-clock";
 import {phoneCounts} from "./phone-counts";
 import {CALENDAR_CAP,CALENDAR_FIELDS,alarmStatus,type CalendarEvent} from "./calendar";
-import {DND_STARTER_SPEC,STATS_DEFAULT_MAX,STATS_DEFAULT_MIN,STATS_DEFAULT_START,STATS_MAX_CHARACTERS,STATS_MAX_FIELDS,STATS_MAX_LABEL_LENGTH,STATS_MAX_SENT_FIELDS,activeSentCount,estimateStatsTokens,type StatField} from "./stats";
+import {DND_STARTER_SPEC,STATS_STARTERS,STATS_DEFAULT_MAX,STATS_DEFAULT_MIN,STATS_DEFAULT_START,STATS_MAX_CHARACTERS,STATS_MAX_FIELDS,STATS_MAX_LABEL_LENGTH,STATS_MAX_SENT_FIELDS,activeSentCount,estimateStatsTokens,type StatField} from "./stats";
+import {readPersonal,type PersonalReply,type StatsPreset} from "./personal-settings";
 import {appNumber,nextTile,keyboardEditor,type ArrowKey} from "./phone-keyboard";
 import {ReplyFeedback,replyCharacters,REPLY_TARGET} from "./reply-feedback";
 import type {PhoneSnapshot as PhoneDocument} from "./ui-snapshot";
@@ -38,6 +39,7 @@ export interface ViewActions {
   portraits?():void;
   portraitOptions?():Promise<Array<{id:string;label:string;kind:"character"|"gallery"|"persona"}>>;
   pickPortrait?(imageId:string):Promise<string>;
+  personal?(change?:unknown,revision?:number):Promise<PersonalReply>;
   size(width: number, height: number, open: boolean): void;
 }
 export const DESCRIPTIONS: Record<App, string> = {
@@ -149,6 +151,14 @@ export class PhoneView {
   private viewportFit=()=>this.measure();
   private selectedContact:string|null=null;
   private openStatChars = new Set<string>();
+  private statsPresets: StatsPreset[] = [];
+  private statsPresetRev = 0;
+  private statsPresetsLoaded = false;
+  private statsPresetChoice = "dnd";
+  private statsPresetName = "";
+  private statsPresetStatus = "";
+  private statsPresetBusy = false;
+  private openStatsPresets = false;
   private openStatFields = false;
   private dismissedUndoRev: number | null = null;
   private statSeq = 0;
@@ -1036,20 +1046,13 @@ export class PhoneView {
     head.append(tokenNote);
     section.append(head);
 
+    this.ensureStatsPresets();
     if (!activeFields.length) {
       const starterBox = el("div", "lpt-card lpt-stats-starter");
       starterBox.append(
-        el("p", "lpt-help", "Choose a starting sheet for this chat. You can add, rename, reorder, or remove fields anytime.")
+        el("p", "lpt-help", "Choose a starter or saved preset, or add fields manually.")
       );
-      const starterActions = el("div", "lpt-actions lpt-stats-starter-actions");
-      starterActions.append(
-        button("Use D&D-style starter", "lpt-button lpt-stats-starter-btn", () => {
-          const fields = DND_STARTER_SPEC.map((f, i) => ({ id: this.nextStatId(`dnd${i}`), ...f }));
-          void this.change({ edit: { target: "stat", value: { op: "apply_starter", preset: "dnd", fields } } });
-        }),
-        button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section))
-      );
-      starterBox.append(starterActions);
+      this.appendStatsStarterRow(starterBox, true, section);
       section.append(starterBox);
     }
 
@@ -1236,6 +1239,139 @@ export class PhoneView {
     fBody.append(addRow);
     fieldsDetails.append(fSummary, fBody);
     section.append(fieldsDetails);
+
+    if (this.actions.personal) {
+      const presetDetails = el("details", "lpt-card lpt-note lpt-stats-presets");
+      presetDetails.open = this.openStatsPresets;
+      presetDetails.addEventListener("toggle", () => { if (presetDetails.isConnected) this.openStatsPresets = presetDetails.open; });
+      const pSummary = el("summary", "lpt-summary lpt-stats-fields-summary");
+      pSummary.append(
+        el("span", "lpt-section-title", "Sheet presets"),
+        el("span", "lpt-counter", `${this.statsPresets.length}/20`)
+      );
+      const pBody = el("div", "lpt-card-body lpt-stats-presets-body");
+      this.appendStatsStarterRow(pBody, false, section);
+      const nameInput = el("input", "lpt-input lpt-stats-preset-name");
+      nameInput.type = "text";
+      nameInput.maxLength = 40;
+      nameInput.placeholder = "Preset name";
+      nameInput.value = this.statsPresetName;
+      nameInput.disabled = this.statsPresetBusy;
+      nameInput.setAttribute("aria-label", "Stats preset name");
+      nameInput.addEventListener("input", () => { this.statsPresetName = nameInput.value; });
+      pBody.append(nameInput);
+
+      const isBuiltIn = STATS_STARTERS.some(s => s.id === this.statsPresetChoice);
+      const fieldPayload = activeFields.map(f => ({
+        label: f.label,
+        kind: f.kind,
+        ...(f.kind === "number" ? { min: f.min ?? STATS_DEFAULT_MIN, max: f.max ?? STATS_DEFAULT_MAX, start: f.start ?? STATS_DEFAULT_START } : {}),
+        sendToAI: f.sendToAI,
+      }));
+      const pActions = el("div", "lpt-actions lpt-stats-preset-actions");
+      const saveBtn = button("Save as preset", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_save", name: this.statsPresetName, fields: fieldPayload }, "Preset saved.", true));
+      saveBtn.disabled = this.statsPresetBusy || !activeFields.length || this.statsPresets.length >= 20;
+      const updBtn = button("Update", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_update", id: this.statsPresetChoice, fields: fieldPayload }, "Preset updated."));
+      updBtn.disabled = this.statsPresetBusy || isBuiltIn || !activeFields.length;
+      const renBtn = button("Rename", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_rename", id: this.statsPresetChoice, name: this.statsPresetName }, "Preset renamed."));
+      renBtn.disabled = this.statsPresetBusy || isBuiltIn;
+      const delBtn = button("Delete", "lpt-button", () => this.runStatsPreset({ kind: "stats_preset_delete", id: this.statsPresetChoice }, "Preset deleted."));
+      delBtn.disabled = this.statsPresetBusy || isBuiltIn;
+      pActions.append(saveBtn, updBtn, renBtn, delBtn);
+      pBody.append(pActions);
+      if (this.statsPresetStatus) pBody.append(el("p", "lpt-help lpt-stats-preset-status", this.statsPresetStatus));
+      presetDetails.append(pSummary, pBody);
+      section.append(presetDetails);
+    }
+  }
+  private ensureStatsPresets(): void {
+    if (!this.actions.personal || this.statsPresetsLoaded || this.statsPresetBusy) return;
+    this.statsPresetBusy = true;
+    void this.actions.personal().then(reply => {
+      const p = readPersonal(reply.personal);
+      this.statsPresets = p.statsPresets;
+      this.statsPresetRev = p.revision;
+      this.statsPresetsLoaded = true;
+      this.statsPresetBusy = false;
+      if (this.app === "Stats") this.render();
+    }).catch(() => {
+      this.statsPresetBusy = false;
+    });
+  }
+  private runStatsPreset(change: unknown, okMsg: string, selectNewest = false): void {
+    if (!this.actions.personal || this.statsPresetBusy) return;
+    this.statsPresetBusy = true;
+    this.statsPresetStatus = "";
+    this.render();
+    void this.actions.personal(change, this.statsPresetRev).then(reply => {
+      const p = readPersonal(reply.personal);
+      this.statsPresets = p.statsPresets;
+      this.statsPresetRev = p.revision;
+      this.statsPresetsLoaded = true;
+      if (selectNewest && p.statsPresets.length) {
+        this.statsPresetChoice = p.statsPresets[p.statsPresets.length - 1].id;
+        this.statsPresetName = "";
+      } else if (!STATS_STARTERS.some(s => s.id === this.statsPresetChoice) && !p.statsPresets.some(x => x.id === this.statsPresetChoice)) {
+        this.statsPresetChoice = "dnd";
+      }
+      this.statsPresetStatus = okMsg;
+      this.statsPresetBusy = false;
+      this.render();
+    }).catch(() => {
+      this.statsPresetStatus = "Could not save preset. Check the name and fields.";
+      this.statsPresetBusy = false;
+      this.render();
+    });
+  }
+  private appendStatsStarterRow(parent: HTMLElement, includeAddField: boolean, section: HTMLElement): void {
+    const row = el("div", "lpt-actions lpt-stats-starter-actions");
+    const select = el("select", "lpt-input lpt-stats-preset-select");
+    select.setAttribute("aria-label", "Stats starter or preset");
+    const builtInGroup = document.createElement("optgroup");
+    builtInGroup.label = "Starters";
+    for (const st of STATS_STARTERS) {
+      const opt = el("option", "", st.name);
+      opt.value = st.id;
+      builtInGroup.append(opt);
+    }
+    select.append(builtInGroup);
+    if (this.statsPresets.length) {
+      const customGroup = document.createElement("optgroup");
+      customGroup.label = "Saved presets";
+      for (const sp of this.statsPresets) {
+        const opt = el("option", "", sp.name);
+        opt.value = sp.id;
+        customGroup.append(opt);
+      }
+      select.append(customGroup);
+    }
+    const validChoice = STATS_STARTERS.some(s => s.id === this.statsPresetChoice) || this.statsPresets.some(p => p.id === this.statsPresetChoice);
+    if (!validChoice) this.statsPresetChoice = "dnd";
+    select.value = this.statsPresetChoice;
+    select.addEventListener("change", () => {
+      this.statsPresetChoice = select.value;
+      if (!includeAddField) this.render();
+    });
+    const applyBtn = button("Apply", "lpt-button lpt-stats-starter-btn", () => {
+      const builtIn = STATS_STARTERS.find(s => s.id === this.statsPresetChoice);
+      const custom = this.statsPresets.find(p => p.id === this.statsPresetChoice);
+      const chosen = builtIn ?? custom;
+      if (!chosen) return;
+      const presetKind = builtIn ? builtIn.id : "custom";
+      const fields = chosen.fields.map((f, i) => ({
+        id: this.nextStatId(`${presetKind}${i}`),
+        label: f.label,
+        kind: f.kind,
+        ...(f.kind === "number" ? { min: f.min ?? STATS_DEFAULT_MIN, max: f.max ?? STATS_DEFAULT_MAX, start: f.start ?? STATS_DEFAULT_START } : {}),
+        ...(f.sendToAI !== undefined ? { sendToAI: f.sendToAI } : {}),
+      }));
+      void this.change({ edit: { target: "stat", value: { op: "apply_starter", preset: presetKind, fields } } });
+    });
+    row.append(select, applyBtn);
+    if (includeAddField) {
+      row.append(button("+ Add field", "lpt-add lpt-stats-add-field", () => this.statFieldForm(section)));
+    }
+    parent.append(row);
   }
   private statTrackForm(parent: HTMLElement): void {
     const doc = this.doc!;

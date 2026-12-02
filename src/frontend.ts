@@ -257,7 +257,7 @@ export function setup(ctx: SpindleFrontendContext): () => void {
       const base = document.createElement("style"); base.textContent = css;
       const custom = document.createElement("style"); shadow.append(base, custom);
       viewport.append(island); transport.append(viewport); widget.root.append(placementStyle, transport);
-      view = new PhoneView(shadow, custom, { update, uuid:nextUiId, portraits:requestPortraits,portraitOptions:requestPortraitOptions,pickPortrait:pickLumiversePortrait, preferences: prefsChange, markRead,
+      view = new PhoneView(shadow, custom, { update, uuid:nextUiId, portraits:requestPortraits,portraitOptions:requestPortraitOptions,pickPortrait:pickLumiversePortrait, personal, preferences: prefsChange, markRead,
         draft: (chatId, to, text,group) => {
           if (disposed || activeChat !== chatId || current?.chatId !== chatId || current.trackingEnabled===false || (!current.settings.apps.Messages||!current.settings.enabled.messages)) throw new Error("The chat changed. Reopen the original conversation.");
           return addReplyDraft(ctx, chatId, current.currentPlayer ?? "", to, text,group);
