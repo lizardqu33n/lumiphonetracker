@@ -4801,15 +4801,32 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  width: 100%;
-  padding: 6px 8px;
-  margin-bottom: 6px;
+  gap: 3px;
+  width: fit-content;
+  min-width: 112px;
+  max-width: 100%;
+  padding: 6px 14px;
+  margin: 0 auto 6px;
   text-align: center;
   border-radius: var(--lpt-contact-radius);
   background: var(--lpt-contact-surface);
   color: var(--lpt-contact-text);
   cursor: pointer;
+}
+.lpt-contact-hero-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.lpt-contact-hero-title .lpt-contact-name {
+  margin: 0;
+}
+.lpt-inferred-badge {
+  width: fit-content;
+  align-self: flex-start;
+  flex: none;
 }
 .lpt-contact-you-badges {
   display: inline-flex;

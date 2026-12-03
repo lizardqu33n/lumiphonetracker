@@ -3160,9 +3160,7 @@ class PhoneView {
     if (playerContact) {
       const pInfo = contactInfoFor(this.doc, playerContact);
       const heroBtn = button("", `lpt-card lpt-contact lpt-contact-you-hero ${pInfo.kind === "Main" ? "is-main" : "is-npc"}`, () => this.openContact(playerContact.name));
-      const pBadges = el("span", "lpt-contact-you-badges");
-      pBadges.append(el("span", "lpt-contact-kind-badge", pInfo.kind), el("span", "lpt-marker", "You"));
-      heroBtn.append(pBadges, this.portrait(playerContact.name, true), el("span", "lpt-card-title", playerContact.name));
+      heroBtn.append(el("span", "lpt-marker", "You"), this.portrait(playerContact.name, true), el("span", "lpt-card-title", playerContact.name), el("span", "lpt-contact-kind-badge", pInfo.kind));
       section.append(heroBtn);
     }
     const sorted = this.doc.state.contacts.filter((x) => !x.player).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
@@ -3235,15 +3233,17 @@ class PhoneView {
     nav.append(button("Edit", "lpt-button lpt-contact-edit", () => this.contactForm(page, c)));
     page.append(nav);
     const hero = el("div", "lpt-contact-hero");
-    hero.append(this.portrait(c.name, c.player), el("h2", "lpt-contact-name lpt-card-title", c.name));
+    const heroTitle = el("div", "lpt-contact-hero-title");
+    heroTitle.append(el("h2", "lpt-contact-name lpt-card-title", c.name), el("span", "lpt-contact-kind-badge", info.kind));
+    hero.append(this.portrait(c.name, c.player), heroTitle);
     const chips = el("div", "lpt-contact-chips");
-    chips.append(el("span", "lpt-contact-chip", info.kind));
     if (this.enabled("contacts.roles") && c.fields.roles) {
       const roleItems = splitBadgeItems("roles", Array.isArray(c.fields.roles.value) ? c.fields.roles.value : typeof c.fields.roles.value === "string" ? c.fields.roles.value : []);
       if (roleItems.length)
         chips.append(this.badgeList("roles", roleItems, c.fields.roles.inferred));
     }
-    hero.append(chips);
+    if (chips.children.length)
+      hero.append(chips);
     if (c.editedByUser)
       hero.append(el("span", "lpt-marker", "Edited by you"));
     else if (c.addedBySetup)
@@ -3312,11 +3312,11 @@ class PhoneView {
           groups.append(wornGroup);
           if (removedItems.length) {
             const remGroup = el("div", "lpt-attire-group is-removed");
-            remGroup.append(el("span", "lpt-attire-group-label", "Removed"), this.badgeList("removed", removedItems));
+            remGroup.append(el("span", "lpt-attire-group-label", "Removed"), this.badgeList("removed", removedItems, cell.inferred));
             groups.append(remGroup);
+          } else if (cell.inferred) {
+            wornGroup.append(el("span", "lpt-marker lpt-inferred-badge", "inferred"));
           }
-          if (cell.inferred)
-            groups.append(el("span", "lpt-marker lpt-inferred-badge", "inferred"));
           valEl.append(groups);
         } else if (key === "physical" || key === "mood") {
           const items = splitBadgeItems(key, typeof cell.value === "string" ? cell.value : Array.isArray(cell.value) ? cell.value : "");
@@ -9885,15 +9885,32 @@ var styles_default = `/* =======================================================
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  width: 100%;
-  padding: 6px 8px;
-  margin-bottom: 6px;
+  gap: 3px;
+  width: fit-content;
+  min-width: 112px;
+  max-width: 100%;
+  padding: 6px 14px;
+  margin: 0 auto 6px;
   text-align: center;
   border-radius: var(--lpt-contact-radius);
   background: var(--lpt-contact-surface);
   color: var(--lpt-contact-text);
   cursor: pointer;
+}
+.lpt-contact-hero-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.lpt-contact-hero-title .lpt-contact-name {
+  margin: 0;
+}
+.lpt-inferred-badge {
+  width: fit-content;
+  align-self: flex-start;
+  flex: none;
 }
 .lpt-contact-you-badges {
   display: inline-flex;
@@ -12887,7 +12904,7 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
 }
 /* Compact App Store grid (auto-fill) with top-right corner badge on icon box */
 .lpt-store-grid {
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
   gap: 6px 4px !important;
   padding: 4px 2px !important;
   align-items: start;
@@ -12937,10 +12954,24 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   width: 18px !important;
   height: 18px !important;
 }
+.lpt-store-row .lpt-side-label {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+}
 .lpt-store-name {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
   font-size: 11px !important;
   line-height: 1.15 !important;
-  padding: 1px 4px !important;
+  padding: 1px 2px !important;
+  background: transparent !important;
+  color: var(--lpt-side-muted) !important;
+}
+.lpt-store-row.is-installed .lpt-store-name {
+  background: transparent !important;
+  color: var(--lpt-side-text) !important;
 }
 
 /* Ensure prompt editors & find inputs always open mobile keyboard cleanly */
@@ -13716,7 +13747,11 @@ function setup(ctx) {
       if (payload.type === "phone_error") {
         const message = String(payload.message);
         const conflict = payload.conflict === true || /^The (tracker|story) changed\./.test(message);
-        if (conflict)
+        if (conflict && isRecord(payload.snapshot) && payload.snapshot.chatId === activeChat) {
+          current = payload.snapshot;
+          sidebar?.receive(current, chatName);
+          view?.receive(current, reads);
+        } else if (conflict)
           sendSync();
         edit.reject(Object.assign(new Error(message), conflict ? { conflict: true } : {}));
         return;

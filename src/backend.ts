@@ -238,8 +238,14 @@ spindle.onFrontendMessage((payload, userId) => {
     const message = known.some(s => reason.startsWith(s)) ? reason : "Could not save or open this chat. Check extension permissions and try again.";
     const conflict = failureDetails(error).category.startsWith("conflict.");
     logFailure(warn,{operation:stage,event:String(payload.type),outcome:committed?"update-committed":"operation-not-completed"},error);
-    try { spindle.sendToFrontend({ type: "phone_error", requestId, message, ...(conflict ? { conflict: true } : {}) }, userId); }
-    catch (notifyError) { logFailure(warn,{operation:"frontend.error-notify",event:String(payload.type),outcome:"notification-failed"},notifyError); }
+    void (async () => {
+      let latestSnapshot: unknown;
+      if (conflict && typeof payload.chatId === "string" && payload.chatId) {
+        try { latestSnapshot = await store.openSnapshot(payload.chatId, userId); } catch { /* Best-effort resync on conflict. */ }
+      }
+      try { spindle.sendToFrontend({ type: "phone_error", requestId, message, ...(conflict ? { conflict: true } : {}), ...(latestSnapshot ? { snapshot: latestSnapshot } : {}) }, userId); }
+      catch (notifyError) { logFailure(warn,{operation:"frontend.error-notify",event:String(payload.type),outcome:"notification-failed"},notifyError); }
+    })();
   });
 });
 // Only trusted saved-message events commit automatic tracker updates. Streaming tokens do not.
