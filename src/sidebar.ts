@@ -253,7 +253,8 @@ export class Sidebar {
             const toggleApp = () => { if(!button.disabled&&origin===this.epoch&&row.isConnected)void this.save({ apps: { [app]: !added } }); };
             button.addEventListener("click", (e) => { e.stopPropagation(); toggleApp(); });
             row.addEventListener("click", toggleApp);
-            row.append(image, label, button);
+            const tile = node("div", "lpt-store-tile"); tile.append(image, button);
+            row.append(tile, label);
             grid.append(row);
         }
         const track = this.section("tracking", "What to track", "This chat");

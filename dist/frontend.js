@@ -11412,7 +11412,9 @@ class Sidebar {
         toggleApp();
       });
       row.addEventListener("click", toggleApp);
-      row.append(image, label, button);
+      const tile = node("div", "lpt-store-tile");
+      tile.append(image, button);
+      row.append(tile, label);
       grid.append(row);
     }
     const track = this.section("tracking", "What to track", "This chat");
@@ -12767,34 +12769,62 @@ details[open] > .lpt-side-css-summary::after {transform:rotate(45deg);border-col
   object-fit: contain;
   image-rendering: pixelated;
 }
-/* Tighter App Store layout & compact +/- action buttons */
+/* Compact App Store grid (auto-fill) with top-right corner badge on icon box */
 .lpt-store-grid {
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)) !important;
-  gap: 4px !important;
-  padding: 2px 0 !important;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)) !important;
+  gap: 6px 4px !important;
+  padding: 4px 2px !important;
+  align-items: start;
 }
 .lpt-store-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
   gap: 3px !important;
-  padding: 3px 2px !important;
+  padding: 4px 2px !important;
   min-height: 0 !important;
 }
+.lpt-store-tile {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
 .lpt-store-icon {
-  width: 40px !important;
-  height: 40px !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 42px !important;
+  height: 42px !important;
 }
 .lpt-store-icon .lpt-app-image {
   width: 28px !important;
   height: 28px !important;
 }
 .lpt-store-button {
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
-  min-height: 24px !important;
-  padding: 2px !important;
+  position: absolute !important;
+  top: -5px !important;
+  right: -5px !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  z-index: 2;
 }
 .lpt-store-button::after {
   inset: -4px !important;
+}
+.lpt-store-action-image {
+  width: 18px !important;
+  height: 18px !important;
+}
+.lpt-store-name {
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+  padding: 1px 4px !important;
 }
 
 /* Ensure prompt editors & find inputs always open mobile keyboard cleanly */
