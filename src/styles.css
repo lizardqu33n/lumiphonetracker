@@ -4795,3 +4795,89 @@
   margin: 2px 0 0;
   padding: 0;
 }
+/* Contacts: pinned centered Player hero card + inline Main/NPC pill beside name */
+.lpt-root .lpt-frame .lpt-contact-you-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  text-align: center;
+  border-radius: var(--lpt-contact-radius);
+  background: var(--lpt-contact-surface);
+  color: var(--lpt-contact-text);
+  cursor: pointer;
+}
+.lpt-contact-you-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lpt-contact-you-hero .lpt-portrait {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.lpt-contact-you-hero .lpt-card-title {
+  margin: 0;
+  font-size: 14px;
+}
+.lpt-contact-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.lpt-contact-kind-badge {
+  display: inline-block;
+  font-family: var(--lpt-body-font);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--lpt-pixel-border-strong, var(--lpt-border));
+  background: color-mix(in srgb, var(--lpt-accent) 16%, var(--lpt-card-bg) 84%);
+  color: var(--lpt-muted);
+  white-space: nowrap;
+}
+.lpt-contact-row.lpt-card {
+  min-height: 0;
+  padding: 4px 6px;
+}
+
+/* Weather: top-right '+' button for adding empty weather fields */
+.lpt-weather-card {
+  position: relative;
+}
+.lpt-root .lpt-frame .lpt-weather-add-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+}
+
+/* Scene: clean vertical space between LOCATION, TIME/DATE, and HERE NOW */
+.lpt-root .lpt-frame .lpt-scene {
+  gap: 6px;
+}
+.lpt-root .lpt-frame .lpt-scene-when {
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+/* Notes: crisp heart-to-text clearance and subtle body inset under section header */
+.lpt-root .lpt-frame .lpt-note-section > .lpt-section-body {
+  padding: 4px 2px 2px;
+}
+.lpt-root .lpt-frame .lpt-note-section .lpt-note > .lpt-summary::before {
+  left: 6px;
+}
+.lpt-root .lpt-frame .lpt-note-section .lpt-note > .lpt-summary {
+  padding: 3px 5px 3px 28px;
+}

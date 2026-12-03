@@ -580,6 +580,7 @@ export class PhoneView {
       ["weather_description","Description","lpt-weather-description"],
       ["weather_alert","Alert","lpt-weather-alert"],
     ];
+    const missingDetails: Array<[WeatherDetail, string]> = [];
     for(const [field,label,cls]of fields){
       if(!this.enabled(WEATHER_SWITCHES[field]))continue;
       const cell=doc.state.weatherDetails?.[field];
@@ -588,17 +589,37 @@ export class PhoneView {
       const shown=active?value:"";
       const temp=field==="temperature"?temperatureParts(shown):undefined;
       const caption=temp?`${temp.number}°${doc.settings.weatherUnit}`:shown;
-      const edit=button(caption||`Add ${label.toLowerCase()}`,`${cls}${caption?"":" is-empty"}`,()=>{
-        this.form(section,[{key:"value",label:field==="weather_alert"?"Alert (blank clears it)":label,value:shown,max:field==="temperature"?24:160,required:field!=="weather_alert"}],values=>({edit:{target:"weather",field,value:field==="weather_alert"&&!values.value?WEATHER_ALERT_ENDED:values.value}}));
-      });
-      edit.setAttribute("aria-label",`Edit ${label.toLowerCase()}`);
-      if(field==="weather_alert"&&shown){edit.classList.add("is-alert");card.classList.add("is-alert");}
-      if(caption)hasValue=true;
-      if(field==="weather_alert"){
-        if(shown)chips.append(edit);
-        else controls.append(edit);
-      }else hero.append(edit);
+      if(caption){
+        hasValue=true;
+        const edit=button(caption,cls,()=>{
+          this.form(section,[{key:"value",label:field==="weather_alert"?"Alert (blank clears it)":label,value:shown,max:field==="temperature"?24:160,required:field!=="weather_alert"}],values=>({edit:{target:"weather",field,value:field==="weather_alert"&&!values.value?WEATHER_ALERT_ENDED:values.value}}));
+        });
+        edit.setAttribute("aria-label",`Edit ${label.toLowerCase()}`);
+        if(field==="weather_alert"){edit.classList.add("is-alert");card.classList.add("is-alert");chips.append(edit);}
+        else hero.append(edit);
+      }else{
+        missingDetails.push([field,label]);
+      }
       lock(field,label);
+    }
+    if(missingDetails.length){
+      const addDetail=button("","lpt-add lpt-weather-add-btn lpt-icon-action",()=>{
+        if(missingDetails.length===1){
+          const [field,label]=missingDetails[0];
+          this.form(section,[{key:"value",label:field==="weather_alert"?"Alert":label,value:"",max:field==="temperature"?24:160,required:true}],values=>({edit:{target:"weather",field,value:String(values.value)}}));
+        }else{
+          const options:[[string,string],...Array<[string,string]>]=[["","Choose detail"],...missingDetails.map(([f,l])=>[f,l] as [string,string])];
+          this.form(section,[{key:"field",label:"Weather detail",value:missingDetails[0][0],options,required:true},{key:"value",label:"Value",value:"",max:160,required:true}],values=>{
+            const f=String(values.field) as WeatherDetail;
+            if(!f)throw Error("Choose a weather detail.");
+            return {edit:{target:"weather",field:f,value:String(values.value)}};
+          });
+        }
+      });
+      addDetail.setAttribute("aria-label","Add weather details");
+      addDetail.title="Add weather details";
+      addDetail.append(actionImage("add"));
+      card.append(addDetail);
     }
     for(const [field,flag]of [["time","weather.time"],["date","weather.date"],["season","scene.season"]] as const){
       if(!this.enabled(flag)||!this.enabled(`scene.${field}`))continue;
@@ -628,9 +649,33 @@ export class PhoneView {
     const c=this.doc!.state.contacts.find(c=>normalize(c.name)===this.selectedContact);
     if(c){this.contactPage(section,c);return;}this.selectedContact=null;
     const heading=el("header","lpt-contact-list-header");const add=button("","lpt-add lpt-contact-add lpt-icon-action",()=>this.contactForm(section));add.setAttribute("aria-label","Add contact");add.title="Add contact";add.append(this.contactIcon("addDetail"));heading.append(add);section.append(heading);
-    const sorted=[...this.doc!.state.contacts].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));let letter="";
-    for(const c of sorted){const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}const info=contactInfoFor(this.doc!,c);const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));row.append(this.portrait(c.name,c.player));const words=el("span","lpt-contact-copy");words.append(el("span","lpt-card-title",c.name));const roles=c.fields.roles?.value;words.append(el("span","lpt-card-subtitle",[info.kind,...(Array.isArray(roles)&&this.enabled("contacts.roles")?roles.map(r=>cleanStoredText(r)).filter(Boolean):[])].join(" / ")));if(c.player)words.append(el("span","lpt-marker","You"));row.append(words);section.append(row);}
-    if(!sorted.length){section.classList.add("is-empty");this.empty("No contacts yet. Add a contact or let the story establish one.",section);}
+    const playerContact=this.doc!.state.contacts.find(x=>x.player);
+    if(playerContact){
+      const pInfo=contactInfoFor(this.doc!,playerContact);
+      const heroBtn=button("",`lpt-card lpt-contact lpt-contact-you-hero ${pInfo.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(playerContact.name));
+      const pBadges=el("span","lpt-contact-you-badges");
+      pBadges.append(el("span","lpt-contact-kind-badge",pInfo.kind),el("span","lpt-marker","You"));
+      heroBtn.append(pBadges,this.portrait(playerContact.name,true),el("span","lpt-card-title",playerContact.name));
+      section.append(heroBtn);
+    }
+    const sorted=this.doc!.state.contacts.filter(x=>!x.player).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));let letter="";
+    for(const c of sorted){
+      const next=Array.from(c.name.trim())[0]?.toLocaleUpperCase()??"#";
+      if(next!==letter){letter=next;section.append(el("h3","lpt-contact-letter",letter));}
+      const info=contactInfoFor(this.doc!,c);
+      const row=button("",`lpt-card lpt-contact lpt-contact-row ${info.kind==="Main"?"is-main":"is-npc"}`,()=>this.openContact(c.name));
+      row.append(this.portrait(c.name,c.player));
+      const words=el("span","lpt-contact-copy");
+      const titleRow=el("span","lpt-contact-title-row");
+      titleRow.append(el("span","lpt-card-title",c.name),el("span","lpt-contact-kind-badge",info.kind));
+      words.append(titleRow);
+      const roles=c.fields.roles?.value;
+      const roleText=Array.isArray(roles)&&this.enabled("contacts.roles")?roles.map(r=>cleanStoredText(r)).filter(Boolean).join(" / "):"";
+      if(roleText)words.append(el("span","lpt-card-subtitle",roleText));
+      row.append(words);
+      section.append(row);
+    }
+    if(!sorted.length&&!playerContact){section.classList.add("is-empty");this.empty("No contacts yet. Add a contact or let the story establish one.",section);}
     requestAnimationFrame(()=>{if(this.app==="Contacts"&&this.selectedContact===null)this.content.scrollTop=this.contactScroll;});
   }
   private badgeList(field: BadgeField, items: string[], inferred = false): HTMLElement {
