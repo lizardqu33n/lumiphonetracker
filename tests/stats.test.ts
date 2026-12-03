@@ -512,3 +512,43 @@ describe("Stats app — Parts (a) and (b)", () => {
     expect(p.statsPresets).toEqual([]);
   });
 
+test("manual updates save cleanly without story-changed conflict after AI stat updates", async () => {
+  const { PhoneStore } = await import("../src/phone-store");
+  let saved = "";
+  const rows = [
+    {
+      id: "m1",
+      chat_id: "chat-stats-save",
+      index_in_chat: 0,
+      role: "assistant" as const,
+      swipe_id: 0,
+      content: 'Dasha smiles warmly.\n<phone-state>\nlocation: Hallway\npresent: Dasha\ncontact: Dasha | mood: warm\nstat: Dasha | Affection +3\n</phone-state>',
+    },
+  ];
+  const store = new PhoneStore({
+    authorize: async () => true,
+    read: async () => saved,
+    write: async (_id, data) => { saved = data; },
+    history: async () => rows,
+    player: async () => "Natasha",
+  });
+  let doc = await store.sync("u1", "chat-stats-save");
+  doc = await store.update("u1", "chat-stats-save", doc.revision, { trackingEnabled: true });
+  doc = await store.sync("u1", "chat-stats-save");
+  doc = await store.update("u1", "chat-stats-save", doc.revision, {
+    settings: { apps: { Stats: true }, enabled: { stats: true } },
+    edit: { target: "stat", value: { op: "add_field", id: "f1", label: "Affection", kind: "number", min: 0, max: 100, start: 20, sendToAI: true } },
+  });
+  doc = await store.update("u1", "chat-stats-save", doc.revision, {
+    edit: { target: "stat", value: { op: "track_character", name: "Dasha" } },
+  });
+  // Re-sync so accepted[] persists the AI stat patch into saved JSON
+  store.invalidate("chat-stats-save");
+  doc = await store.sync("u1", "chat-stats-save");
+  expect(doc.accepted.some(e => (e.patch.stats?.length ?? 0) > 0)).toBe(true);
+  // Now perform an unrelated manual contact edit; previously readDocument dropped patch.stats causing permanent "The story changed." conflict
+  const after = await store.update("u1", "chat-stats-save", doc.revision, {
+    contactInfo: { name: "Dasha", kind: "Main" },
+  });
+  expect(after.revision).toBe(doc.revision + 1);
+});

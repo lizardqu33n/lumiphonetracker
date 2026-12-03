@@ -77,7 +77,7 @@ export function readDocument(raw: string, chatId: string): Document {
       !Array.isArray(entry.patch.contacts) || !isRecord(entry.patch.notes) || !Array.isArray(entry.texts) ||
       typeof entry.prose !== "string" || !["user", "assistant"].includes(String(entry.role))) throw new Error("Invalid saved source");
     const rawPatch = { ...entry.patch.scene, ...(isRecord(entry.patch.weatherDetails)?entry.patch.weatherDetails:{}), ...(entry.patch.weather ? { weather: entry.patch.weather } : {}),
-      calendar:entry.patch.calendar,calls:entry.patch.calls,bank:entry.patch.bank,transactions:entry.patch.transactions,
+      calendar:entry.patch.calendar,stats:entry.patch.stats,calls:entry.patch.calls,bank:entry.patch.bank,transactions:entry.patch.transactions,
       contacts: entry.patch.contacts.map(c => {
         if (!isRecord(c) || !isRecord(c.fields)) throw new Error("Invalid saved contact");
         return { name: c.name, ...c.fields };

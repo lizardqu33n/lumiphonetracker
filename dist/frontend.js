@@ -9793,30 +9793,31 @@ var styles_default = `/* =======================================================
   --lpt-stats-step-size: 22px;
   --lpt-number-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.lpt-root .lpt-frame :is(.lpt-stats-step, .lpt-stats-val, .lpt-stats-move) {
+.lpt-root .lpt-frame .lpt-button:is(.lpt-stats-step, .lpt-stats-val, .lpt-stats-move) {
   box-sizing: border-box;
   min-width: 22px;
   min-height: 22px;
   height: 22px;
   padding: 1px 5px;
-  font-family: var(--lpt-number-font);
+  font-family: var(--lpt-body-font);
   font-size: 12px;
   line-height: 1;
 }
-.lpt-root .lpt-frame .lpt-stats-val {
+.lpt-root .lpt-frame .lpt-button.lpt-stats-val {
   min-width: 28px;
   padding: 1px 6px;
+  font-family: var(--lpt-body-font);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
-.lpt-root .lpt-frame .lpt-stats-text-val {
+.lpt-root .lpt-frame .lpt-button.lpt-stats-text-val {
   min-height: 22px;
   padding: 2px 6px;
   font-family: var(--lpt-body-font);
   font-size: 12px;
 }
 .lpt-root .lpt-frame .lpt-counter {
-  font-family: var(--lpt-number-font);
+  font-family: var(--lpt-body-font);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
@@ -9970,6 +9971,9 @@ var styles_default = `/* =======================================================
 .lpt-root .lpt-frame .lpt-scene-when {
   gap: 6px;
   margin-bottom: 2px;
+}
+.lpt-root .lpt-frame .lpt-scene-when > .lpt-field-unit {
+  border-bottom: 1.5px solid var(--lpt-pixel-border);
 }
 
 /* Notes: crisp heart-to-text clearance and subtle body inset under section header */

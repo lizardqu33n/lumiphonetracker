@@ -5653,6 +5653,7 @@ function readDocument(raw, chatId) {
       ...isRecord(entry.patch.weatherDetails) ? entry.patch.weatherDetails : {},
       ...entry.patch.weather ? { weather: entry.patch.weather } : {},
       calendar: entry.patch.calendar,
+      stats: entry.patch.stats,
       calls: entry.patch.calls,
       bank: entry.patch.bank,
       transactions: entry.patch.transactions,
